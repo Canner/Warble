@@ -16,7 +16,6 @@
 # docs/spec/component-composition.md §6.4; nothing here depends on that step existing.
 
 id: answer_batch
-verb: answer_batch
 type: analytical
 realization_kind: skill
 

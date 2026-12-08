@@ -15,7 +15,6 @@
 
 # ── identity & type [spine] ──
 id: monitor_freshness
-verb: monitor_freshness
 type: assertive
 realization_kind: tool
 

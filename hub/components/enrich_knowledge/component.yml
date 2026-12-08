@@ -11,7 +11,6 @@
 
 # ── identity & type [spine] ──
 id: enrich_knowledge
-verb: enrich_knowledge
 type: constitutive
 realization_kind: gated-tool
 

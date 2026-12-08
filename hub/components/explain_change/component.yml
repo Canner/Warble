@@ -8,7 +8,6 @@
 # which confirms the *specific* metric the user asks to decompose is additive.
 
 id: explain_change
-verb: explain_change
 type: analytical
 realization_kind: skill
 

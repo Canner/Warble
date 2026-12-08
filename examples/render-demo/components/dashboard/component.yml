@@ -2,7 +2,6 @@
 # (no per-step-tier split; validates render_blocks + the artifact_write guardrail scope).
 
 id: dashboard
-verb: dashboard
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected

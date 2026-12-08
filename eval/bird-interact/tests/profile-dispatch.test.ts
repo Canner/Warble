@@ -108,8 +108,7 @@ test("a profile whose component is not bird_interact fails the lookup the harnes
     await writeFile(
       componentYml,
       (await readFile(componentYml, "utf8"))
-        .replace(/^id: bird_interact$/m, "id: other_component")
-        .replace(/^verb: bird_interact$/m, "verb: other_component"),
+        .replace(/^id: bird_interact$/m, "id: other_component"),
     );
     const profileYml = join(profile, "profile.yml");
     await writeFile(

@@ -41,7 +41,7 @@ pub(crate) fn parse_component(value: Value) -> Result<ComponentFile, String> {
     // No data/write tools, effects, arbitrary classification or guardrail inference in this shorthand.
     // An author needing those uses the existing full component shape, inline or extracted.
     serde_json::from_value(serde_json::json!({
-        "id": simple.id, "verb": simple.id, "description": simple.description,
+        "id": simple.id, "description": simple.description,
         "type": "analytical", "realization_kind": "skill", "binding_mode": "runtime_selected",
         "llm_steps": [{"name": "respond", "tier": simple.tier, "prompt": simple.prompt}],
         "trigger": {"kind": "one_shot"},

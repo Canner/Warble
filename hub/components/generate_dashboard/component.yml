@@ -7,7 +7,6 @@
 # logical alias. The caller plans and lays out the dashboard; the callee alone owns query execution.
 
 id: generate_dashboard
-verb: generate_dashboard
 type: analytical
 realization_kind: skill
 

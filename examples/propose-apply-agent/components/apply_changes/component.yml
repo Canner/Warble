@@ -8,7 +8,6 @@
 # to hold, so it must never be softened into something a headless target can satisfy.
 
 id: apply_changes
-verb: apply_changes
 type: constitutive
 realization_kind: gated-tool
 

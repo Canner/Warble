@@ -5,7 +5,6 @@
 # capability, which both back-ends resolve realize-via the binding's introspection tool.
 
 id: explore_model
-verb: explore_model
 type: analytical
 realization_kind: skill
 

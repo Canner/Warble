@@ -218,6 +218,7 @@ pub fn compile(
             first_binding_mode = Some(component.binding_mode.clone());
         }
 
+        check_deprecated_verb(component)?;
         check_precondition_vocabulary(component)?;
         let required_capabilities = effective_required_capabilities(component);
         check_capability_ceiling(component, profile, &required_capabilities)?;
@@ -265,7 +266,7 @@ pub fn compile(
         let mut node = serde_json::json!({
             "id": component.id,
             "entrypoint": mount.entrypoint,
-            "verb": component.verb,
+            "verb": component.id,
             "type": component.component_type,
             "realization_kind": realization_kind,
             "context_binding": context_binding,
@@ -772,6 +773,19 @@ fn check_required_binds(
         }
     }
     Ok(())
+}
+
+/// `verb` is a deprecated alias for `id`: the IR's `verb` key is always derived from `id`, so an
+/// authored value that differs would be silently discarded. Refuse it instead.
+fn check_deprecated_verb(component: &ComponentFile) -> Result<(), CompileError> {
+    match component.verb.as_deref() {
+        Some(verb) if verb != component.id => Err(CompileError(format!(
+            "component '{}': deprecated field verb '{verb}' differs from id '{}'; a component's \
+             action name is its id, so remove verb from component.yml",
+            component.id, component.id
+        ))),
+        _ => Ok(()),
+    }
 }
 
 /// Rejects any `context_precondition` predicate outside the closed [`PRECONDITION_VOCABULARY`].

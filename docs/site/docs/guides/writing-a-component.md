@@ -28,11 +28,15 @@ manifest and its prompt files unless a future schema explicitly adds a supported
 
 ```yaml
 id: answer_query
-verb: answer_query
 type: analytical            # analytical | assertive | mutating | constitutive | orchestrating
 realization_kind: skill     # required; shipped components conventionally use skill | tool | gated-tool
 binding_mode: runtime_selected   # runtime_selected | pinned
 ```
+
+`id` is the component's only identity: profiles mount it with `use:` and targets expose it as
+the action name (the IR's `verb` key is derived from it). Older components may still carry a
+`verb:` line; it is accepted only when it equals `id` and is otherwise a compile error, so leave it
+out.
 
 `realization_kind` is required; the parser does not default it from `type`. Shipped components
 conventionally pair `analytical` and `orchestrating` with `skill` (in-loop instructions),

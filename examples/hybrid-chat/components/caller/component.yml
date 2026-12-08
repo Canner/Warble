@@ -1,6 +1,5 @@
 {
   "id": "caller",
-  "verb": "caller",
   "type": "analytical",
   "realization_kind": "skill",
   "binding_mode": "runtime_selected",

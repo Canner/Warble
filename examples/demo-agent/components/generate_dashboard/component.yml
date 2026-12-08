@@ -3,7 +3,6 @@
 
 # ── identity & type [spine] ──
 id: generate_dashboard
-verb: generate_dashboard
 type: analytical                    # analytical | assertive | mutating | orchestrating
 realization_kind: skill             # default for analytical; driver runs it in-loop
 

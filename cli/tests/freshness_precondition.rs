@@ -97,7 +97,6 @@ fn write_monitor_fixture(dir: &Path) {
         dir.join("components/monitor/component.yml"),
         r#"
 id: monitor
-verb: monitor_freshness
 type: assertive
 realization_kind: tool
 binding_mode: pinned

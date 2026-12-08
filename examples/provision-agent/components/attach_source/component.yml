@@ -10,7 +10,6 @@
 # and its side effects go through the guard instead.
 
 id: attach_source
-verb: attach_source
 type: analytical
 realization_kind: skill
 

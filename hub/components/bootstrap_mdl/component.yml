@@ -16,7 +16,6 @@
 
 # ── identity & type [spine] ──
 id: bootstrap_mdl
-verb: bootstrap_mdl
 type: constitutive
 realization_kind: gated-tool
 

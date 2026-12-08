@@ -12,7 +12,6 @@
 # constitutive family's context_write_authz/mutation lifecycle either.
 
 id: compose_context
-verb: compose_context
 type: analytical
 realization_kind: skill
 

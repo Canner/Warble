@@ -31,7 +31,6 @@ component is a callable behavior, and a caller or session chooses the entry form
 ```yaml
 # components/dashboard/component.yml
 id: dashboard
-verb: dashboard
 type: analytical
 realization_kind: skill
 
@@ -109,7 +108,8 @@ This constraint is narrower than a general mounted-instance model and keeps ever
 consistent:
 
 - `component_calls[].component` resolves to exactly one mount;
-- direct component selection and manifest identity keep using the existing component id/verb;
+- direct component selection and manifest identity keep using the existing component id (the
+  IR's `verb` key is derived from it);
 - an overlay `mount` adds one identity and may set its `entrypoint` and binds;
 - an overlay `unmount` removes that identity before graph validation;
 - an overlay bind patch changes only that mount's effective bind values. It cannot retarget a call,

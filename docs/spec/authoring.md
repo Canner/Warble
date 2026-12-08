@@ -165,7 +165,7 @@ components:
 ```
 
 The shorthand accepts only `id`, non-empty `prompt`, optional `description` and optional `tier`
-(default `cheap`). It expands to `verb: <id>`, `type: analytical`, `realization_kind: skill`,
+(default `cheap`). It expands to `type: analytical`, `realization_kind: skill`,
 `binding_mode: runtime_selected` (used only when a context is bound), one step named `respond`,
 `trigger: {kind: one_shot}`, locked `read_only_execution`, `llm:<tier>` capability, and an empty
 render contract with outcome `none`. Native Claude Code grants Read for this shape, not data or
@@ -257,7 +257,6 @@ type-specific. Real example — the canonical Hub `generate_dashboard` analytica
 ```yaml
 # ── identity & type [spine] ──
 id: generate_dashboard
-verb: generate_dashboard
 type: analytical                 # analytical | assertive | mutating | constitutive | orchestrating
 realization_kind: skill          # required; shipped components conventionally use skill | tool | gated-tool
 
@@ -315,7 +314,7 @@ eval:
 
 | Field | Meaning | Who sets / changes it |
 | --- | --- | --- |
-| `id` / `verb` | identity; `verb` names the action the agent exposes | component author |
+| `id` | the component's single identity: what a profile mounts with `use:` and the action name the agent exposes. The IR's `verb` key is derived from it. `verb` is accepted in `component.yml` only as a deprecated alias that must equal `id` — a differing value is a compile error; omit it in new components | component author |
 | `type` | one of the five shipped component families (see §5) | component author |
 | `realization_kind` | how it connects to the LLM. Shipped components conventionally use `skill` (in-loop instructions), `tool` (its own tier-bound call), or `gated-tool` (tool + approval gate). This required field is not defaulted from `type`; a profile may replace it. | author (profile may override) |
 | `binding_mode` | `runtime_selected` (interactive — target chosen at query time) or `pinned` (needs a fixed target, e.g. a monitor). `pinned` is realized by a `bind`-family param plus a `context_precondition` referencing it via `$param:<name>` (§2.1) — the component author wires the two together; `binding_mode` alone is descriptive, not enforced | intrinsic to the component |
@@ -367,7 +366,6 @@ which is merged ahead of this text rather than replacing it.
 
 ```yaml
 id: answer_query
-verb: answer_query
 brief: |
   You are a senior data analyst serving business users who don't write SQL. Their questions are
   often ambiguous about exactly what they mean — confirm the metric definition before answering.
@@ -396,7 +394,6 @@ list over a protocol like A2A.
 
 ```yaml
 id: explain_change
-verb: explain_change
 description: >-
   Explain why a metric moved: decompose the change across time and the dimensions that drive it,
   then report the contributing drivers as a narrative. Use it for causal "why did this move"

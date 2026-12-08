@@ -21,7 +21,6 @@
 # like any other and feeds the resolved `prompt_fragment` in as the SDK system prompt.
 
 id: bird_interact
-verb: bird_interact
 type: analytical
 realization_kind: skill
 
