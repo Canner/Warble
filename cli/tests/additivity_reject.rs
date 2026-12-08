@@ -56,7 +56,6 @@ fn write_pinned_additive_fixture(dir: &Path, metric: &str) {
         format!(
             r#"
 id: explain
-verb: explain
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected

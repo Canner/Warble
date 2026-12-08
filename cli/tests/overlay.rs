@@ -109,7 +109,6 @@ fn overlay_write_project(dir: &Path, profile_extra: &str) {
             format!(
                 r#"
 id: {id}
-verb: {id}
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -312,7 +311,6 @@ fn unmounting_a_referenced_callee_fails_post_overlay_graph_validation() {
         project.path().join("components/asker/component.yml"),
         r#"
 id: asker
-verb: asker
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected

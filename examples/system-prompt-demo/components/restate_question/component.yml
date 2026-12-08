@@ -4,7 +4,6 @@
 # profile-level framing reaches a component that never asked for any.
 
 id: restate_question
-verb: restate_question
 type: analytical
 realization_kind: skill
 

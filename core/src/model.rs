@@ -172,8 +172,13 @@ impl BindingFile {
 #[derive(Debug, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct ComponentFile {
+    /// The component's single identity: what a profile mounts with `use:` and the action name a
+    /// target advertises. The IR node's `verb` key is derived from it.
     pub id: String,
-    pub verb: String,
+    /// Deprecated alias for [`ComponentFile::id`]. Accepted only when equal to `id`, so existing
+    /// sources that still spell it out keep compiling; a differing value is a compile error.
+    #[serde(default)]
+    pub verb: Option<String>,
     #[serde(rename = "type")]
     pub component_type: String,
     pub realization_kind: String,

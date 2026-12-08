@@ -6,7 +6,6 @@
 # two together is what proves the check accepts a subset rather than demanding a fixed pair.
 
 id: survey_context
-verb: survey_context
 type: analytical
 realization_kind: skill
 

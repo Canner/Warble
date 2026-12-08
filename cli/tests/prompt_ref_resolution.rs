@@ -90,7 +90,6 @@ fn write_project(dir: &Path, prompt_ref: &str) {
         format!(
             r#"
 id: asker
-verb: asker
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected

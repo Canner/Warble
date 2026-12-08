@@ -59,7 +59,6 @@ components:
         root,
         "components/summarize/component.yml",
         r#"id: summarize
-verb: summarize
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected

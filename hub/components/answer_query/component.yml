@@ -9,7 +9,6 @@
 # (`on_failure(generate_sql)`), not a WHEN-expression.
 
 id: answer_query
-verb: answer_query
 type: analytical
 realization_kind: skill
 

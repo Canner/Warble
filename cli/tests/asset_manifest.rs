@@ -95,7 +95,6 @@ fn write_project(dir: &Path, asset_entries: &str, asset_files: &[(&str, &[u8])])
         format!(
             r#"
 id: asker
-verb: asker
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected

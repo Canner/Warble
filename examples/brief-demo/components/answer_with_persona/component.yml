@@ -6,7 +6,6 @@
 
 # ── identity & type [spine] ──
 id: answer_with_persona
-verb: answer_with_persona
 type: analytical
 realization_kind: skill
 

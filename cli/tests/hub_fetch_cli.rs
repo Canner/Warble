@@ -93,7 +93,6 @@ fn component_yaml(component_id: &str) -> String {
     format!(
         r#"
 id: {component_id}
-verb: {component_id}
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected

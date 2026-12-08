@@ -36,7 +36,6 @@ fn write_project(dir: &Path, binding_body: &str, preconditions: &str) {
         format!(
             r#"
 id: asker
-verb: asker
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected

@@ -118,7 +118,6 @@ This full `components/summarize_text/component.yml` is equivalent to the shortha
 
 ```yaml title="full-component.yml"
 id: summarize_text
-verb: summarize_text
 description: Summarize text supplied by the user.
 type: analytical
 realization_kind: skill

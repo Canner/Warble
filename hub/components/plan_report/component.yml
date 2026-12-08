@@ -19,7 +19,6 @@
 # `brief`; the prompts name no concrete data-access mechanism.
 
 id: plan_report
-verb: plan_report
 type: analytical
 realization_kind: skill
 

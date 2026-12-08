@@ -4,7 +4,6 @@
 
 # ── identity & type [spine] ──
 id: echo_fact
-verb: echo_fact
 type: analytical
 realization_kind: skill
 

@@ -10,7 +10,6 @@
 # manifest.
 
 id: answer_with_attestation
-verb: answer_with_attestation
 type: analytical
 realization_kind: skill
 

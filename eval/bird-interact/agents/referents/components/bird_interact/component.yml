@@ -4,7 +4,7 @@
 # profile is only meaningful reported as a pair with it.
 #
 # WHAT THIS PROFILE VARIES, AND WHAT IT DELIBERATELY DOES NOT
-# The declared anatomy below is byte-identical to the baseline's -- same id, verb, type,
+# The declared anatomy below is byte-identical to the baseline's -- same id, type,
 # realization_kind, binding_mode, params, one `strong` step named `solve`, same guardrails,
 # capabilities and effect. The ONLY difference is the body of steps/solve.md. That is on purpose:
 # the harness fixes the tool surface, the tier binding and the session shape, so the prompt is the
@@ -55,7 +55,6 @@
 #   * Every tier binds to one model here, so any number this profile produces is a flattened-tier
 #     measurement and has to be labelled as one.
 id: bird_interact
-verb: bird_interact
 type: analytical
 realization_kind: skill
 

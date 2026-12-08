@@ -18,7 +18,6 @@
 
 # ── identity & type [spine] ──
 id: edit_pipeline
-verb: edit_pipeline
 type: mutating
 realization_kind: gated-tool
 

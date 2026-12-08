@@ -188,7 +188,6 @@ fn write_required_bind_fixture(dir: &Path, bind_block: &str) {
         dir.join("components/needs_bind/component.yml"),
         r#"
 id: needs_bind
-verb: needs_bind
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -373,7 +372,7 @@ fn unparseable_context_fails_loudly() {
 
 /// Writes a minimal Warble project into `dir` mounting a single component whose `component.yml`
 /// body is exactly `component_yaml`. Mirrors `write_required_bind_fixture`'s scaffolding but lets
-/// each test control the full component body (id/verb/params/guardrails/etc.) directly. Every
+/// each test control the full component body (id/params/guardrails/etc.) directly. Every
 /// `llm_steps` entry must reference `steps/only_step.md`, which this fixture always writes.
 fn write_component_fixture(dir: &Path, component_id: &str, component_yaml: &str) {
     write_component_fixture_with_profile(dir, component_id, component_yaml, "", "");
@@ -445,7 +444,6 @@ fn monitor_style_component(id: &str, param_block: &str) -> String {
     format!(
         r#"
 id: {id}
-verb: {id}
 type: analytical
 realization_kind: skill
 binding_mode: pinned
@@ -471,7 +469,6 @@ fn precondition_component(id: &str, precondition_block: &str) -> String {
     format!(
         r#"
 id: {id}
-verb: {id}
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -869,7 +866,6 @@ fn source_param_is_carried_into_ir() {
         "source_param_test",
         r#"
 id: source_param_test
-verb: source_param_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -895,6 +891,69 @@ effect:
     );
 }
 
+/// A component body for the deprecated-`verb` tests; `verb_line` is spliced in after `id` (empty
+/// omits it).
+fn identity_component(verb_line: &str) -> String {
+    format!(
+        r#"
+id: identity_test
+{verb_line}
+type: analytical
+realization_kind: skill
+binding_mode: runtime_selected
+llm_steps:
+  - {{ name: only_step, tier: cheap, prompt_ref: steps/only_step.md }}
+trigger: {{ kind: one_shot }}
+guardrails:
+  - {{ name: read_only_execution, locked: true }}
+effect:
+  render_blocks: []
+  outcome: {{ kind: none }}
+"#
+    )
+}
+
+fn compile_identity_component(verb_line: &str) -> Result<serde_json::Value, String> {
+    let dir = tempfile::tempdir().unwrap();
+    write_component_fixture(dir.path(), "identity_test", &identity_component(verb_line));
+    compile_project(dir.path())
+}
+
+#[test]
+fn component_without_verb_derives_ir_verb_from_id() {
+    let ir = compile_identity_component("").expect("a component with no verb must compile");
+    let node = &ir["components"][0];
+    assert_eq!(node["id"], "identity_test");
+    assert_eq!(
+        node["verb"], "identity_test",
+        "IR verb must be derived from id"
+    );
+}
+
+#[test]
+fn deprecated_verb_equal_to_id_compiles_to_the_same_ir() {
+    let without = compile_identity_component("").expect("no verb must compile");
+    let with = compile_identity_component("verb: identity_test")
+        .expect("a verb equal to id is a deprecated alias and must still compile");
+    assert_eq!(
+        with, without,
+        "an authored verb equal to id must not change the IR"
+    );
+}
+
+#[test]
+fn deprecated_verb_differing_from_id_fails_loudly() {
+    let err = compile_identity_component("verb: something_else")
+        .expect_err("a verb that differs from id must fail");
+    assert!(
+        err.contains("component 'identity_test'")
+            && err.contains("verb 'something_else'")
+            && err.contains("id 'identity_test'")
+            && err.contains("remove verb"),
+        "unexpected error: {err}"
+    );
+}
+
 #[test]
 fn param_with_both_bind_and_source_fails_loudly() {
     let dir = tempfile::tempdir().unwrap();
@@ -903,7 +962,6 @@ fn param_with_both_bind_and_source_fails_loudly() {
         "both_test",
         r#"
 id: both_test
-verb: both_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -932,7 +990,6 @@ fn param_with_neither_bind_nor_source_fails_loudly() {
         "neither_test",
         r#"
 id: neither_test
-verb: neither_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -961,7 +1018,6 @@ fn param_with_unknown_source_fails_loudly() {
         "unknown_source_test",
         r#"
 id: unknown_source_test
-verb: unknown_source_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -990,7 +1046,6 @@ fn conditional_llm_step_is_carried_into_ir() {
         "conditional_test",
         r#"
 id: conditional_test
-verb: conditional_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1027,7 +1082,6 @@ fn bare_conditional_without_when_fails_loudly() {
         "bare_conditional_test",
         r#"
 id: bare_conditional_test
-verb: bare_conditional_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1058,7 +1112,6 @@ fn when_guard_without_conditional_fails_loudly() {
         "when_without_conditional_test",
         r#"
 id: when_without_conditional_test
-verb: when_without_conditional_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1090,7 +1143,6 @@ fn unknown_guard_name_fails_loudly() {
         "unknown_guard_test",
         r#"
 id: unknown_guard_test
-verb: unknown_guard_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1121,7 +1173,6 @@ fn on_flag_guard_requires_dotted_target() {
         "on_flag_bad_target_test",
         r#"
 id: on_flag_bad_target_test
-verb: on_flag_bad_target_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1150,7 +1201,6 @@ fn on_missing_guard_is_valid() {
         "on_missing_test",
         r#"
 id: on_missing_test
-verb: on_missing_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1184,7 +1234,6 @@ fn valid_cross_step_artifact_chain_compiles() {
         "valid_chain_test",
         r#"
 id: valid_chain_test
-verb: valid_chain_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1216,7 +1265,6 @@ fn step_consuming_its_own_produces_fails_loudly() {
         "self_consume_test",
         r#"
 id: self_consume_test
-verb: self_consume_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1251,7 +1299,6 @@ fn consuming_an_artifact_nobody_produces_fails_loudly() {
         "orphan_consume_test",
         r#"
 id: orphan_consume_test
-verb: orphan_consume_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1287,7 +1334,6 @@ fn consuming_a_later_steps_artifact_fails_loudly() {
         "forward_reference_test",
         r#"
 id: forward_reference_test
-verb: forward_reference_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1321,7 +1367,6 @@ fn duplicate_step_names_fail_loudly() {
         "duplicate_step_name_test",
         r#"
 id: duplicate_step_name_test
-verb: duplicate_step_name_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1353,7 +1398,6 @@ fn duplicate_produces_artifact_names_fail_loudly() {
         "duplicate_produces_test",
         r#"
 id: duplicate_produces_test
-verb: duplicate_produces_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1389,7 +1433,6 @@ fn on_failure_guard_targeting_a_non_earlier_step_fails_loudly() {
         "on_failure_not_earlier_test",
         r#"
 id: on_failure_not_earlier_test
-verb: on_failure_not_earlier_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1425,7 +1468,6 @@ fn on_missing_guard_targeting_an_unproduced_artifact_fails_loudly() {
         "on_missing_unproduced_test",
         r#"
 id: on_missing_unproduced_test
-verb: on_missing_unproduced_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1460,7 +1502,6 @@ fn on_flag_guard_targeting_an_unproduced_artifact_fails_loudly() {
         "on_flag_unproduced_test",
         r#"
 id: on_flag_unproduced_test
-verb: on_flag_unproduced_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1498,7 +1539,6 @@ fn on_flag_guard_targeting_a_produced_artifact_compiles() {
         "on_flag_produced_test",
         r#"
 id: on_flag_produced_test
-verb: on_flag_produced_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1531,7 +1571,6 @@ fn unconditional_step_emits_null_when() {
         "unconditional_when_test",
         r#"
 id: unconditional_when_test
-verb: unconditional_when_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1561,7 +1600,6 @@ fn authored_eval_block_is_carried_into_ir() {
         "eval_test",
         r#"
 id: eval_test
-verb: eval_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1590,7 +1628,6 @@ eval:
 fn component_file_rejects_unknown_fields() {
     let yaml = r#"
 id: bad
-verb: bad
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1621,7 +1658,6 @@ fn overridable_guardrail_normalizes_to_locked_false() {
         "overridable_test",
         r#"
 id: overridable_test
-verb: overridable_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1651,7 +1687,6 @@ fn contradictory_locked_and_overridable_fails_loudly() {
         "contradictory_test",
         r#"
 id: contradictory_test
-verb: contradictory_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1678,7 +1713,6 @@ fn guardrail_with_neither_locked_nor_overridable_fails_loudly() {
         "no_lock_decl_test",
         r#"
 id: no_lock_decl_test
-verb: no_lock_decl_test
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1756,7 +1790,6 @@ fn brief_component(id: &str, brief_line: &str) -> String {
     format!(
         r#"
 id: {id}
-verb: {id}
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -1978,7 +2011,6 @@ fn capability_component(id: &str, capabilities: &str) -> String {
     format!(
         r#"
 id: {id}
-verb: {id}
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -2090,7 +2122,6 @@ fn step_capability_component(
     format!(
         r#"
 id: {id}
-verb: {id}
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -2203,7 +2234,6 @@ fn composition_component(id: &str, steps: &str) -> String {
     format!(
         r#"
 id: {id}
-verb: {id}
 type: analytical
 realization_kind: skill
 binding_mode: runtime_selected
@@ -2658,7 +2688,6 @@ fn slot_component(slots_block: &str) -> String {
     format!(
         r#"
 id: slotted
-verb: slotted
 type: analytical
 realization_kind: skill
 binding_mode: pinned
@@ -3133,7 +3162,6 @@ fn asset_write_fixture(dir: &Path, assets_block: &str, asset_files: &[(&str, &[u
     let component_yaml = format!(
         r#"
 id: assetted
-verb: assetted
 type: analytical
 realization_kind: skill
 binding_mode: pinned
@@ -3392,7 +3420,6 @@ fn produces_exclusive_without_a_produced_artifact_fails_compile() {
     let dir = tempfile::tempdir().unwrap();
     let component = r#"
 id: exclusive_nothing
-verb: exclusive_nothing
 type: analytical
 realization_kind: skill
 binding_mode: pinned
