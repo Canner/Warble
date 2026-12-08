@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 adheres to [Semantic Versioning](https://semver.org/) once released (see [RELEASING.md](RELEASING.md)
 for the pre-1.0 policy).
 
+## [0.22.0](https://github.com/Canner/Warble/compare/v0.21.1...v0.22.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** capability_ceiling now checks the derived llm:<tier> entries too, so a ceiling that omitted a tier its components use stops compiling. Public Rust types change: ComponentFile::realization_kind is Option<String> (see ComponentFile::effective_realization_kind) and LlmStep::conditional is Option<bool> (see LlmStep::is_conditional); Guardrail now deserializes from a bare string as well as a mapping, and Trigger, Effect and Outcome implement Default.
+* **core:** `ComponentFile::verb` is now `Option<String>` instead of `String`, and a component whose `verb` differs from its `id` no longer compiles; remove `verb` from component.yml.
+
+### Features
+
+* **core:** default and derive conventional component fields ([#232](https://github.com/Canner/Warble/issues/232)) ([a6eba44](https://github.com/Canner/Warble/commit/a6eba44eace3a3ef40c0f18ccd028099c2b82afb))
+
+
+### Code Refactoring
+
+* **core:** make id the only component identity ([#230](https://github.com/Canner/Warble/issues/230)) ([98153d8](https://github.com/Canner/Warble/commit/98153d8b0004b6e1d140e86927e1d0e4da607d07))
+
 ## [0.21.1](https://github.com/Canner/Warble/compare/v0.21.0...v0.21.1) (2026-11-09)
 
 
