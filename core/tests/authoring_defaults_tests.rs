@@ -537,6 +537,22 @@ fn a_sufficient_ceiling_admits_derived_capabilities() {
     );
 }
 
+#[test]
+fn a_mount_tier_override_to_an_undeclared_tier_is_checked_against_the_ceiling() {
+    // The component declares and uses only `strong`; the mount moves the step to `cheap`, so the
+    // effective list gains `llm:cheap` and a ceiling written for the authored tier rejects it.
+    let ceiling =
+        "config:\n  capability_ceiling:\n    - \"sql_execution:read_only\"\n    - \"llm:strong\"\n";
+    let mount = "    tier_overrides: { answer: cheap }\n";
+    let err = compile_with(CEILING_COMPONENT, ceiling, mount)
+        .expect_err("the overridden tier is outside the ceiling");
+    assert!(
+        err.contains("requires capability 'llm:cheap'") && err.contains("capability_ceiling"),
+        "unexpected error: {err}"
+    );
+    compile_with(CEILING_COMPONENT, ceiling, "").expect("the authored tier is inside the ceiling");
+}
+
 // ── deserialization never invents fields ──
 
 #[test]

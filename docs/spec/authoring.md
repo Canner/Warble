@@ -367,6 +367,12 @@ compile to the same IR. Every explicit spelling stays valid.
 | `guardrails[]` entry | a bare name, or a mapping declaring neither `locked` nor `overridable`, is locked | The `guardrails` key itself stays **required**. No guardrail is ever inferred from `type` or anything else |
 | `llm:<tier>` in `required_capabilities` | derived: one entry per distinct effective step tier (after a mount's `tier_overrides`), in first-appearance step order, appended after the declared entries when not already declared | The IR carries them and `capability_ceiling` checks them. Capabilities a node's *shape* implies — `llm:per_step_tier`, `scheduler`, `event_bus`, `render_contract`, `version_control`, `write_authz`, `context_write_authz` — are **not** derived: declare them as before (§8) |
 
+> **Compatibility.** Deriving `llm:<tier>` changes what an existing source compiles to in two
+> cases. A component that used a tier without declaring `llm:<tier>` now carries it in the IR, and
+> so does a component whose mount `tier_overrides` moves a step to a tier it never declared. Either
+> way a profile with a `capability_ceiling` that omits that tier, which compiled before, is now
+> refused: add the tier to the ceiling.
+
 > **Compiler coverage.** The compiler resolves and validates every field shown above, including
 > `context_precondition`, `params[].source`, `llm_steps[].conditional`/`when`, the `guardrails`
 > `locked`/`overridable` normalization, and `eval`. `manifest` is **not** an authoring field at
