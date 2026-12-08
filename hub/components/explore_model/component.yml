@@ -5,8 +5,6 @@
 # capability, which both back-ends resolve realize-via the binding's introspection tool.
 
 id: explore_model
-type: analytical
-realization_kind: skill
 
 # What this component is FOR, for whoever is choosing between components — the runtime's agent
 # selection, a scope's inventory, a remote agent reading a published skill list. The closing clause
@@ -21,13 +19,10 @@ examples:
   - "Which metrics and dimensions are available?"
   - "Can I break revenue down by region?"
 
-binding_mode: runtime_selected
 context_requirements:
   - "a bound semantic context (semantic layer) to introspect"
 context_precondition:
   - { predicate: mdl_parseable }
-
-params: []
 
 llm_steps:
   # Single cheap step: it calls the bound introspection tool itself, inline —
@@ -37,19 +32,14 @@ llm_steps:
   # `required_capabilities`/`borrowed_actions` below, not as a data-flow input.
   - { name: summarize_semantics, tier: cheap, prompt_ref: steps/summarize_semantics.md,
       consumes: [], produces: semantic_summary }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: read_only_execution, locked: true }
+  - read_only_execution
 required_capabilities:
   - semantic_introspection
-  - llm:cheap
 borrowed_actions:
   - introspect          # produces raw_introspect_result via the bound introspection tool (not an LLM step)
 
-effect:
-  render_blocks: []     # feeds other components / the manifest; renders no UI
-  outcome:
-    kind: none
+# No `effect`: feeds other components / the manifest; renders no UI.
 
 eval:
   template_ref: eval/

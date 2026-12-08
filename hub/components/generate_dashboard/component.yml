@@ -7,8 +7,6 @@
 # logical alias. The caller plans and lays out the dashboard; the callee alone owns query execution.
 
 id: generate_dashboard
-type: analytical
-realization_kind: skill
 
 # Deliberately silent on whether a file is produced: that depends on the target and the render
 # flavor chosen at dispatch (interactive degrades this to markdown), so promising an HTML dashboard
@@ -23,7 +21,6 @@ examples:
   - "Build a dashboard for customer retention."
   - "Show me how the marketing funnel is doing."
 
-binding_mode: runtime_selected
 context_requirements:
   - "a bound semantic context (semantic layer) to build dashboards over"
 # No context_precondition: an orchestrator composes this skill, not the sub-agent that runs it, so
@@ -46,20 +43,16 @@ llm_steps:
   # that check never sees the guard fire, so the step is skipped there — harmless. Retry depth lives
   # in this step's prompt, never in a composition layer, and it makes no `answer` calls.
   - { name: repair_layout, tier: cheap, prompt_ref: steps/repair_layout.md,
-      consumes: [dashboard], produces: repaired_dashboard, conditional: true,
+      consumes: [dashboard], produces: repaired_dashboard,
       when: { guard: on_failure, target: compose_layout } }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: read_only_execution, locked: true }   # safety floor: never mutate data
-  - { name: artifact_write, locked: true, scope: "." }
+  - read_only_execution                           # safety floor: never mutate data
+  - { name: artifact_write, scope: "." }
 
 required_capabilities:
   - render_contract
   - artifact_write
   - llm:per_step_tier
-  - llm:strong
-  - llm:cheap
-borrowed_actions: []
 
 effect:
   # The locked contract: typed stdlib blocks with their field schema. The envelope also carries a
@@ -76,8 +69,6 @@ effect:
     # lineage (blast_radius) and remains later work.
     - type: definition
       fields: { sql: string, source_tables: "string[]", filters: "string[]?" }
-  outcome:
-    kind: none
 
 eval:
   template_ref: eval/

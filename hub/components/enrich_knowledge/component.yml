@@ -12,7 +12,6 @@
 # ── identity & type [spine] ──
 id: enrich_knowledge
 type: constitutive
-realization_kind: gated-tool
 
 # ── Context requirements (INVERTED: raw docs, not existing MDL) [spine] ──
 binding_mode: pinned
@@ -32,23 +31,19 @@ llm_steps:
   - { name: read_docs, tier: cheap, prompt_ref: steps/read_docs.md, produces: doc_facts }
   - { name: draft_knowledge, tier: strong, prompt_ref: steps/draft_knowledge.md,
       consumes: [doc_facts], produces: knowledge_diff }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: must_dry_run, locked: true }
-  - { name: human_approval, locked: true }
-  - { name: no_silent_overwrite, locked: true }
-  - { name: context_write_authz, locked: true,
+  - must_dry_run
+  - human_approval
+  - no_silent_overwrite
+  - { name: context_write_authz,
       scope: "knowledge/" }                          # enrich_knowledge may write ONLY knowledge/
-  - { name: rollback_available, locked: true }
+  - rollback_available
 
 required_capabilities:
   - schema_introspection
   - context_write_authz
   - version_control
   - human_approval
-  - llm:cheap
-  - llm:strong
-borrowed_actions: []
 
 # ── output [effect] — reuses the +Mutating `mutation` arm, `target: context` ──
 effect:

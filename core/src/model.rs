@@ -179,9 +179,16 @@ pub struct ComponentFile {
     /// sources that still spell it out keep compiling; a differing value is a compile error.
     #[serde(default)]
     pub verb: Option<String>,
-    #[serde(rename = "type")]
+    /// The component family. Defaults to `analytical` when omitted.
+    #[serde(rename = "type", default = "default_component_type")]
     pub component_type: String,
-    pub realization_kind: String,
+    /// How the component connects to the runtime. Optional: when omitted it is derived from
+    /// [`Self::component_type`] — see [`ComponentFile::effective_realization_kind`]. A profile
+    /// mount's own `realization_kind` override still wins over both.
+    #[serde(default)]
+    pub realization_kind: Option<String>,
+    /// Defaults to `runtime_selected` when omitted.
+    #[serde(default = "default_binding_mode")]
     pub binding_mode: String,
     #[serde(default)]
     pub context_requirements: Vec<String>,
@@ -190,12 +197,22 @@ pub struct ComponentFile {
     #[serde(default)]
     pub params: Vec<Param>,
     pub llm_steps: Vec<LlmStep>,
+    /// Defaults to `{kind: one_shot}` when omitted.
+    #[serde(default)]
     pub trigger: Trigger,
+    /// Required, even when empty: the guardrail list is an explicit safety statement, and none is
+    /// ever inferred from [`Self::component_type`]. Each entry may be a bare name, meaning a
+    /// locked guardrail — see [`Guardrail`].
     pub guardrails: Vec<Guardrail>,
+    /// The capabilities the author declares. Compile appends the `llm:<tier>` of every effective
+    /// step tier that is not already listed, so an author need not declare those. Capabilities a
+    /// node's shape implies (`render_contract`, `scheduler`, …) are still declared here.
     #[serde(default)]
     pub required_capabilities: Vec<String>,
     #[serde(default)]
     pub borrowed_actions: Vec<String>,
+    /// Defaults to no render blocks and an outcome of `{kind: none}` when omitted.
+    #[serde(default)]
     pub effect: Effect,
     #[serde(default)]
     pub eval: Option<EvalSpec>,
@@ -230,6 +247,36 @@ pub struct ComponentFile {
     /// existed.
     #[serde(default)]
     pub assets: Vec<AssetDecl>,
+}
+
+impl ComponentFile {
+    /// The component's `realization_kind`: the authored value when present, otherwise the one its
+    /// `type` implies (`analytical`/`orchestrating` → `skill`, `assertive` → `tool`,
+    /// `mutating`/`constitutive` → `gated-tool`). `None` when neither is available — a `type`
+    /// outside that table with no authored `realization_kind`.
+    pub fn effective_realization_kind(&self) -> Option<String> {
+        self.realization_kind
+            .clone()
+            .or_else(|| default_realization_kind(&self.component_type).map(str::to_string))
+    }
+}
+
+/// The `realization_kind` a component `type` implies when the author leaves it out.
+fn default_realization_kind(component_type: &str) -> Option<&'static str> {
+    match component_type {
+        "analytical" | "orchestrating" => Some("skill"),
+        "assertive" => Some("tool"),
+        "mutating" | "constitutive" => Some("gated-tool"),
+        _ => None,
+    }
+}
+
+fn default_component_type() -> String {
+    "analytical".to_string()
+}
+
+fn default_binding_mode() -> String {
+    "runtime_selected".to_string()
 }
 
 /// A `context_precondition` entry: a closed-vocabulary predicate the bound context must
@@ -283,8 +330,11 @@ pub struct LlmStep {
     pub consumes: Vec<String>,
     #[serde(default)]
     pub produces: Option<String>,
+    /// Whether this step is conditional. Optional: a declared [`Self::when`] implies it, so
+    /// `conditional: true` is redundant beside one, and `conditional: false` beside one is a compile
+    /// error. See [`LlmStep::is_conditional`].
     #[serde(default)]
-    pub conditional: bool,
+    pub conditional: Option<bool>,
     /// The guard deciding whether this conditional step runs (closed vocabulary — see
     /// `compile::GUARD_VOCABULARY`). A step with `conditional: true` must declare one; compile
     /// refuses to guess the condition (see `compile::check_when_guards`).
@@ -305,6 +355,14 @@ pub struct LlmStep {
     /// and how often to use an alias; these declarations only authorize static graph edges.
     #[serde(default)]
     pub component_calls: Vec<ComponentCall>,
+}
+
+impl LlmStep {
+    /// The step's effective conditionality: the authored `conditional` when present, otherwise
+    /// whether a `when` guard is declared.
+    pub fn is_conditional(&self) -> bool {
+        self.conditional.unwrap_or(self.when.is_some())
+    }
 }
 
 /// One authorized same-profile component call exposed to a single [`LlmStep`].
@@ -333,35 +391,107 @@ pub struct WhenGuard {
     pub target: String,
 }
 
-/// How this component starts (`kind`: `one_shot` / `scheduled` / `event`).
+/// How this component starts (`kind`: `one_shot` / `scheduled` / `event`). Defaults to
+/// `one_shot`.
 #[derive(Debug, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Trigger {
     pub kind: String,
 }
 
+impl Default for Trigger {
+    fn default() -> Self {
+        Trigger {
+            kind: "one_shot".to_string(),
+        }
+    }
+}
+
 /// A guardrail attached to a component: whether it is `locked` (unpatchable by a mounting
 /// profile) or `overridable`, its scope, and an optional threshold.
-#[derive(Debug, Deserialize, Clone)]
-#[serde(deny_unknown_fields)]
+///
+/// Authored either as a bare name (`- read_only_execution`), meaning a locked guardrail with no
+/// scope or threshold, or as a mapping. A mapping that declares neither `locked` nor
+/// `overridable` is locked too; declaring both so that they contradict is a compile error.
+#[derive(Debug, Clone)]
 pub struct Guardrail {
     pub name: String,
-    #[serde(default)]
     pub locked: Option<bool>,
-    #[serde(default)]
     pub overridable: Option<bool>,
-    #[serde(default)]
     pub scope: Option<String>,
-    #[serde(default)]
     pub threshold: Option<serde_yaml::Value>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GuardrailMapping {
+    name: String,
+    #[serde(default)]
+    locked: Option<bool>,
+    #[serde(default)]
+    overridable: Option<bool>,
+    #[serde(default)]
+    scope: Option<String>,
+    #[serde(default)]
+    threshold: Option<serde_yaml::Value>,
+}
+
+impl<'de> Deserialize<'de> for Guardrail {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct GuardrailVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for GuardrailVisitor {
+            type Value = Guardrail;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a guardrail name or a guardrail mapping")
+            }
+
+            fn visit_str<E>(self, name: &str) -> Result<Guardrail, E>
+            where
+                E: serde::de::Error,
+            {
+                Ok(Guardrail {
+                    name: name.to_string(),
+                    locked: Some(true),
+                    overridable: None,
+                    scope: None,
+                    threshold: None,
+                })
+            }
+
+            fn visit_map<A>(self, map: A) -> Result<Guardrail, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                let mapping = GuardrailMapping::deserialize(
+                    serde::de::value::MapAccessDeserializer::new(map),
+                )?;
+                Ok(Guardrail {
+                    name: mapping.name,
+                    locked: mapping.locked,
+                    overridable: mapping.overridable,
+                    scope: mapping.scope,
+                    threshold: mapping.threshold,
+                })
+            }
+        }
+
+        deserializer.deserialize_any(GuardrailVisitor)
+    }
+}
+
 /// What a component's steps produce for the host to act on: any render blocks plus the
-/// outcome classification.
-#[derive(Debug, Deserialize, Clone)]
+/// outcome classification. Both default: no render blocks, and an outcome of `{kind: none}`.
+#[derive(Debug, Deserialize, Clone, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Effect {
+    #[serde(default)]
     pub render_blocks: Vec<RenderBlock>,
+    #[serde(default)]
     pub outcome: Outcome,
 }
 
@@ -416,6 +546,19 @@ pub struct Outcome {
     pub change_type: Option<String>,
     #[serde(default)]
     pub routable_scope: Option<serde_yaml::Value>,
+}
+
+impl Default for Outcome {
+    fn default() -> Self {
+        Outcome {
+            kind: "none".to_string(),
+            verdict_type: None,
+            emits: None,
+            target: None,
+            change_type: None,
+            routable_scope: None,
+        }
+    }
 }
 
 /// One `slots:` entry: a named position in prompt text, a set of alternative wordings for it, and

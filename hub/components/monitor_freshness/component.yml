@@ -16,7 +16,6 @@
 # ── identity & type [spine] ──
 id: monitor_freshness
 type: assertive
-realization_kind: tool
 
 # ── Context requirements [spine] ──
 binding_mode: pinned
@@ -43,19 +42,18 @@ llm_steps:
       consumes: [], produces: freshness_reading }
   # Step 2: severity grading, and only on breach (conditional). Both steps stay cheap tier ⇒ no
   # per-step-tier split.
-  - { name: assess_severity, tier: cheap, conditional: true, prompt_ref: steps/assess_severity.md,
+  - { name: assess_severity, tier: cheap, prompt_ref: steps/assess_severity.md,
       consumes: [freshness_reading], produces: severity_verdict,
       when: { guard: on_flag, target: freshness_reading.stale } }
 trigger: { kind: scheduled }
 guardrails:
-  - { name: read_only_execution, locked: true }    # only SELECT max(timestamp); never mutate
+  - read_only_execution                            # only SELECT max(timestamp); never mutate
   - { name: alert_routing, overridable: true }      # declares "on breach → which channel"; borrowed enforcement
 
 required_capabilities:
   - scheduler                 # borrowed: run on cadence (cron / launchd / CI)
   - sql_execution:read_only   # borrowed: the deterministic max(timestamp) query via the bound query capability
   - notify_channel            # borrowed: route the on-breach actions (Slack / Jira) over MCP
-  - llm:cheap                 # the assess_severity step's tier
 borrowed_actions: [notify_slack, open_ticket]   # on breach only; borrowed from MCP, not owned here
 
 # ── output [effect] ──

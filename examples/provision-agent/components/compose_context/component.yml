@@ -12,33 +12,20 @@
 # constitutive family's context_write_authz/mutation lifecycle either.
 
 id: compose_context
-type: analytical
-realization_kind: skill
 
-binding_mode: runtime_selected
 context_requirements:
   - "a workspace attach_source has already pointed at a source, with credentials supplied and reachable"
 # No context_precondition: same reasoning as attach_source — this component is what produces the
 # semantic layer a precondition would otherwise probe.
 
-params: []
-
 llm_steps:
   # One strong step, same reasoning as attach_source.
   - { name: compose, tier: strong, prompt_ref: steps/compose.md, produces: composition_summary }
-trigger: { kind: one_shot }
 guardrails:
   # The same setup enforcement point and scope as attach_source — see that component's comment.
-  - { name: setup_execution, locked: true, scope: "." }
+  - { name: setup_execution, scope: "." }
 required_capabilities:
   - context_build
-  - llm:strong
-borrowed_actions: []
-
-effect:
-  render_blocks: []
-  outcome:
-    kind: none
 
 eval:
   template_ref: eval/

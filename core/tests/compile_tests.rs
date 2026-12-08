@@ -1105,32 +1105,25 @@ effect:
 }
 
 #[test]
-fn when_guard_without_conditional_fails_loudly() {
+fn when_guard_with_conditional_false_fails_loudly() {
     let dir = tempfile::tempdir().unwrap();
     write_component_fixture(
         dir.path(),
-        "when_without_conditional_test",
+        "when_with_conditional_false_test",
         r#"
-id: when_without_conditional_test
-type: analytical
-realization_kind: skill
-binding_mode: runtime_selected
+id: when_with_conditional_false_test
 llm_steps:
-  - { name: only_step, tier: cheap, prompt_ref: steps/only_step.md,
+  - { name: some_step, tier: cheap, prompt_ref: steps/only_step.md }
+  - { name: only_step, tier: cheap, prompt_ref: steps/only_step.md, conditional: false,
       when: { guard: on_failure, target: some_step } }
-trigger: { kind: one_shot }
-guardrails:
-  - { name: read_only_execution, locked: true }
-effect:
-  render_blocks: []
-  outcome: { kind: none }
+guardrails: [read_only_execution]
 "#,
     );
 
-    let err =
-        compile_project(dir.path()).expect_err("when guard without conditional must loud-fail");
+    let err = compile_project(dir.path())
+        .expect_err("a when guard beside conditional: false must loud-fail");
     assert!(
-        err.contains("is not 'conditional: true'"),
+        err.contains("sets 'conditional: false'"),
         "unexpected error: {err}"
     );
 }
@@ -1706,7 +1699,7 @@ effect:
 }
 
 #[test]
-fn guardrail_with_neither_locked_nor_overridable_fails_loudly() {
+fn guardrail_with_neither_locked_nor_overridable_is_locked() {
     let dir = tempfile::tempdir().unwrap();
     write_component_fixture(
         dir.path(),
@@ -1727,8 +1720,12 @@ effect:
 "#,
     );
 
-    let err = compile_project(dir.path()).expect_err("missing locked/overridable must fail");
-    assert!(err.contains("must declare"), "unexpected error: {err}");
+    let ir = compile_project(dir.path()).expect("a guardrail with no lock declaration compiles");
+    assert_eq!(
+        ir["components"][0]["guardrails"],
+        serde_json::json!([{ "name": "read_only_execution", "locked": true }]),
+        "a guardrail declaring neither locked nor overridable is locked"
+    );
 }
 
 /// A context carrying the data to answer `has_metric` but declaring it does not answer it — the
@@ -2034,14 +2031,14 @@ fn capability_within_ceiling_compiles_and_the_ceiling_appears_in_the_ir() {
         dir.path(),
         "needs_sql",
         &capability_component("needs_sql", "[sql_execution]"),
-        "config:\n  capability_ceiling:\n    - sql_execution\n",
+        "config:\n  capability_ceiling:\n    - sql_execution\n    - llm:cheap\n",
         "",
     );
 
     let ir = compile_project(dir.path()).expect("a capability within the ceiling must compile");
     assert_eq!(
         ir["config"]["capability_ceiling"],
-        serde_json::json!(["sql_execution"]),
+        serde_json::json!(["sql_execution", "llm:cheap"]),
         "a declared ceiling must be carried into the IR's config block: {:?}",
         ir["config"]
     );

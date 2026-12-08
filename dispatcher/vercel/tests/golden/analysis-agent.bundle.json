@@ -196,13 +196,13 @@
           "criticality": "required"
         },
         {
-          "capability": "llm:strong",
+          "capability": "llm:cheap",
           "outcome": "native",
           "provided_by": "runtime",
           "criticality": "required"
         },
         {
-          "capability": "llm:cheap",
+          "capability": "llm:strong",
           "outcome": "native",
           "provided_by": "runtime",
           "criticality": "required"

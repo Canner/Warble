@@ -15,7 +15,7 @@ Use the Reference section for the authoritative profile, IR, capability, binding
 
 - [How Warble works](/concepts/how-warble-works): The end-to-end mental model: a declarative profile compiles through a language-neutral IR to a thin per-target back-end that emits a native agent.
 - [Profiles](/concepts/profiles): Profiles declare which components an agent mounts, their supported mount fields, and the Wren, raw-source, or external context it binds.
-- [Components](/concepts/components): A component is the reusable behavior unit (a "data verb") a profile mounts — a manifest and prompt templates carrying a type and a required realization_kind.
+- [Components](/concepts/components): A component is the reusable behavior unit (a "data verb") a profile mounts — a manifest and prompt templates carrying a type and a realization_kind derived from it unless authored.
 - [Context binding](/concepts/context-binding): How a profile binds a Wren project, raw source, or external context through a host-selected ContextLoader.
 - [The IR](/concepts/ir): The IR is the language-neutral intermediate representation the front-end emits and every back-end consumes — carrying resolved prompts, per-step tiers, guardrails, the render contract, and required capabilities.
 - [Tiers & model binding](/concepts/tiers-and-model-binding): Tier is an abstract model class (strong / cheap) carried in the IR; the dispatcher binds each tier to a concrete model and provider only at dispatch time, via a `--models-config` binding.

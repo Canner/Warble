@@ -8,8 +8,6 @@
 # which confirms the *specific* metric the user asks to decompose is additive.
 
 id: explain_change
-type: analytical
-realization_kind: skill
 
 description: >-
   Explain why a metric moved: decompose the change across time and the dimensions that drive it,
@@ -21,38 +19,30 @@ examples:
   - "What's driving the increase in churn this quarter?"
   - "Which regions explain the spike in refunds?"
 
-binding_mode: runtime_selected
 context_requirements:
   - "a bound semantic context with an additive metric plus a time dimension and a groupable dimension"
 # No context_precondition: see header note above.
-
-params: []
 
 llm_steps:
   - { name: plan_decomposition, tier: strong, prompt_ref: steps/plan_decomposition.md,
       produces: decomposition_plan }
   - { name: synthesize_drivers, tier: strong, prompt_ref: steps/synthesize_drivers.md,
       consumes: [decomposition_plan], produces: driver_explanation }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: read_only_execution, locked: true }
+  - read_only_execution
   - { name: drill_depth_limit, overridable: true, threshold: 3 }
-  - { name: additivity_guard, locked: true }        # runtime per-metric check only, no compile-time existence gate (see header)
-  - { name: artifact_write, locked: true, scope: "." }
+  - additivity_guard                                # runtime per-metric check only, no compile-time existence gate (see header)
+  - { name: artifact_write, scope: "." }
 
 required_capabilities:
   - sql_execution:read_only
   - render_contract
   - artifact_write
-  - llm:strong
-borrowed_actions: []
 
 effect:
   render_blocks:
     - type: narrative
       fields: { title: "string?", text: string }
-  outcome:
-    kind: none
 
 eval:
   template_ref: eval/

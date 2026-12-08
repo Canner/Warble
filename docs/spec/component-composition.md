@@ -31,9 +31,6 @@ component is a callable behavior, and a caller or session chooses the entry form
 ```yaml
 # components/dashboard/component.yml
 id: dashboard
-type: analytical
-realization_kind: skill
-
 llm_steps:
   - name: plan_dashboard
     tier: strong
@@ -46,14 +43,12 @@ llm_steps:
     component_calls:
       - alias: answer
         component: answer_query
-
-required_capabilities:
-  - llm:strong
-guardrails:
-  - { name: read_only_execution, locked: true }
-trigger: { kind: one_shot }
-effect: { render_blocks: [], outcome: { kind: none } }
+guardrails: [read_only_execution]
 ```
+
+Everything else takes its authoring default (an analytical one-shot skill with no effect), and
+compile derives `llm:strong` from the steps and `component_invocation` from the call — see
+[`authoring.md`](./authoring.md#defaults-and-derived-values).
 
 The profile mounts both components. A mount may separately opt out of direct entry:
 

@@ -19,8 +19,6 @@
 # `brief`; the prompts name no concrete data-access mechanism.
 
 id: plan_report
-type: analytical
-realization_kind: skill
 
 # Silent on whether a file is produced, for the same reason generate_dashboard is: that depends on
 # the target and the render flavor chosen at dispatch.
@@ -36,13 +34,10 @@ examples:
   - "Prepare a quarterly customer-retention report for the board."
   - "Report on how each region contributed to this year's growth."
 
-binding_mode: runtime_selected
 context_requirements:
   - "a bound semantic context (semantic layer) whose questions the mounted batch-answer behavior can answer"
 # No context_precondition: like generate_dashboard, this component composes the behavior that
 # gates on data shape; the callee's own `mdl_parseable` precondition is checked in its closure.
-
-params: []
 
 llm_steps:
   # strong plan, cheap narration ⇒ per-step-tier realization. A host that binds models per
@@ -52,18 +47,14 @@ llm_steps:
       component_calls: [{ alias: ask, component: answer_batch }] }
   - { name: narrate, tier: cheap, prompt_ref: steps/narrate.md,
       consumes: [report_plan], produces: report }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: read_only_execution, locked: true }   # safety floor: never mutate data
-  - { name: artifact_write, locked: true, scope: "." }
+  - read_only_execution                           # safety floor: never mutate data
+  - { name: artifact_write, scope: "." }
 
 required_capabilities:
   - render_contract
   - artifact_write
   - llm:per_step_tier
-  - llm:strong
-  - llm:cheap
-borrowed_actions: []
 
 effect:
   # The locked render contract. Stdlib blocks plus this component's own additions: an optional
@@ -87,5 +78,3 @@ effect:
     # planner never asks for it and the narrator passes it through unchanged.
     - type: definition
       fields: { sql: string, source_tables: "string[]", filters: "string[]?" }
-  outcome:
-    kind: none

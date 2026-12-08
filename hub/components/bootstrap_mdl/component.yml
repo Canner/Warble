@@ -17,7 +17,6 @@
 # ── identity & type [spine] ──
 id: bootstrap_mdl
 type: constitutive
-realization_kind: gated-tool
 
 # ── Context requirements (INVERTED: raw input shape, not existing MDL) [spine] ──
 binding_mode: pinned
@@ -43,24 +42,20 @@ llm_steps:
       produces: raw_schema }
   - { name: draft_mdl, tier: strong, prompt_ref: steps/draft_mdl.md,
       consumes: [raw_schema], produces: mdl_diff }
-trigger: { kind: one_shot }
 guardrails:
   # The constitutive safety floor — all locked; a profile cannot weaken them (see docs/spec/capability-model.md §3).
-  - { name: must_dry_run, locked: true }             # propose a diff first; never blind-write
-  - { name: human_approval, locked: true }           # apply gated on a human — headless loud-fails
-  - { name: no_silent_overwrite, locked: true }      # never clobber existing Context without surfacing it
-  - { name: context_write_authz, locked: true,       # the 3rd enforcement point: scoped Context write
+  - must_dry_run                                     # propose a diff first; never blind-write
+  - human_approval                                   # apply gated on a human — headless loud-fails
+  - no_silent_overwrite                              # never clobber existing Context without surfacing it
+  - { name: context_write_authz,                    # the 3rd enforcement point: scoped Context write
       scope: "models/" }                             # bootstrap_mdl may write ONLY models/, nothing else
-  - { name: rollback_available, locked: true }       # a git checkpoint before apply (borrowed VCS)
+  - rollback_available                               # a git checkpoint before apply (borrowed VCS)
 
 required_capabilities:
   - schema_introspection      # borrowed (binding-specific): read the raw source's schema
   - context_write_authz       # the 3rd enforcement point: scoped write to git-authoritative Context
   - version_control           # borrowed (git): checkpoint + rollback
   - human_approval            # LOCKED gate → resolves fail on a target with no human (headless)
-  - llm:cheap                 # introspect_source tier
-  - llm:strong                # draft_mdl tier
-borrowed_actions: []
 
 # ── output [effect] — reuses the +Mutating `mutation` arm, differentiated by `target: context` ──
 effect:

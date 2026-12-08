@@ -28,9 +28,9 @@ manifest and its prompt files unless a future schema explicitly adds a supported
 
 ```yaml
 id: answer_query
-type: analytical            # analytical | assertive | mutating | constitutive | orchestrating
-realization_kind: skill     # required; shipped components conventionally use skill | tool | gated-tool
-binding_mode: runtime_selected   # runtime_selected | pinned
+# type: analytical                   (default) analytical | assertive | mutating | constitutive | orchestrating
+# realization_kind: skill            (derived from type) skill | tool | gated-tool
+# binding_mode: runtime_selected     (default) runtime_selected | pinned
 ```
 
 `id` is the component's only identity: profiles mount it with `use:` and targets expose it as
@@ -38,9 +38,12 @@ the action name (the IR's `verb` key is derived from it). Older components may s
 `verb:` line; it is accepted only when it equals `id` and is otherwise a compile error, so leave it
 out.
 
-`realization_kind` is required; the parser does not default it from `type`. Shipped components
-conventionally pair `analytical` and `orchestrating` with `skill` (in-loop instructions),
-`assertive` with `tool`, and `mutating`/`constitutive` with `gated-tool`. `analytical`, `assertive`,
+Only `id` is required here. `type` defaults to `analytical`, and `realization_kind` is derived
+from `type` when you leave it out: `analytical` and `orchestrating` become `skill` (in-loop
+instructions), `assertive` becomes `tool`, and `mutating`/`constitutive` become `gated-tool`. Write
+`realization_kind` only to depart from that pairing; a mounting profile may still replace it.
+`binding_mode` defaults to `runtime_selected`. The full list of defaults is in
+[Defaults and derived values](/reference/profile-schema#defaults-and-derived-values). `analytical`, `assertive`,
 `mutating`, and `constitutive` have shipped compiler and dispatcher paths; `orchestrating` remains a documented, loud-failing extension
 point — dispatching it is a clean wall-hit, never a wrong agent.
 See
@@ -87,20 +90,24 @@ llm_steps:
 
 Each step names a `tier` (`strong`/`cheap` are the standard core; the vocabulary is open) — an
 abstract capability class, never a concrete model — plus a `prompt_ref` pointing at a markdown file
-under `steps/`, and named `consumes`/`produces` I/O slots. A step can also be `conditional: true`
-with a `when` guard (`on_failure`, `on_flag`, or `on_missing`) naming why it only sometimes runs;
-declaring `conditional` without `when`, or `when` without `conditional: true`, is a compile error.
+under `steps/`, and named `consumes`/`produces` I/O slots. A step can also carry a `when` guard
+(`on_failure`, `on_flag`, or `on_missing`) naming why it only sometimes runs; `when` makes the step
+conditional, so `conditional: true` beside it is optional. `conditional: true` without `when`, or
+`conditional: false` with one, is a compile error.
 
 **6. Declare guardrails**
 
 ```yaml
 guardrails:
-  - { name: read_only_execution, locked: true }
+  - read_only_execution                     # a bare name: locked
   - { name: verbosity, overridable: true }
 ```
 
-Declare exactly one of `locked` or `overridable` per guardrail. `locked: true` is a safety floor no
-mounting profile can weaken; `overridable: true` normalizes to `locked: false` in the IR. A profile
+The `guardrails` key is required, even as an empty list: it is the component's explicit safety
+statement, and Warble never infers a guardrail from `type`. A guardrail is locked unless it says
+otherwise — a bare name, or a mapping with neither `locked` nor `overridable`, is a safety floor no
+mounting profile can weaken. `overridable: true` (or `locked: false`) normalizes to `locked: false`
+in the IR; declaring both with conflicting values is a compile error. A profile
 mount may patch only that `locked` value for a guardrail that is not already locked. It cannot tune
 a threshold, cadence, routing target, or other guardrail data.
 
@@ -110,24 +117,23 @@ a threshold, cadence, routing target, or other guardrail data.
 required_capabilities:
   - sql_execution:read_only
   - llm:per_step_tier
-  - llm:strong
-  - llm:cheap
-borrowed_actions: []
 effect:
   render_blocks: [chart, table, kpi_card]
-  outcome:
-    kind: none          # none | assertion | mutation | dispatch
+  # outcome: { kind: none } is the default   # none | assertion | mutation | dispatch
 ```
 
 `required_capabilities` is what the component needs of its runtime — resolved at dispatch as
-native, realize-via, degrade, or fail. `effect.render_blocks` lists the typed output blocks this
+native, realize-via, degrade, or fail. Compile adds the `llm:<tier>` of every step tier itself
+(`llm:strong` and `llm:cheap` here), so list everything else. `trigger` (default `one_shot`),
+`effect` (default: no render blocks, outcome `none`) and `borrowed_actions` (default empty) are
+written only when they differ. `effect.render_blocks` lists the typed output blocks this
 component emits (Warble ships a small stdlib: `kpi_card`, `table`, `chart`, `narrative`, `diff`).
 `effect.outcome.kind` stays the stable four-value union; an `analytical` component is almost always
 `none`.
 
 ## The five component families, briefly
 
-| `type` | conventional `realization_kind` | why |
+| `type` | derived `realization_kind` | why |
 | --- | --- | --- |
 | `analytical` | `skill` | read-only query/render, run in-loop |
 | `assertive` | `tool` | monitoring: its own tier + an alerting boundary |

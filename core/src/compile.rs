@@ -10,8 +10,8 @@
 use crate::context::{Additivity, ContextLoader};
 use crate::error::CompileError;
 use crate::model::{
-    AssetDecl, ComponentFile, Guardrail, Outcome, Param, Precondition, ProfileComponentMount,
-    ProfileFile, RenderBlock, SlotContents, SlotDecl, WhenGuard,
+    AssetDecl, ComponentFile, Guardrail, LlmStep, Outcome, Param, Precondition,
+    ProfileComponentMount, ProfileFile, RenderBlock, SlotContents, SlotDecl, WhenGuard,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -220,7 +220,7 @@ pub fn compile(
 
         check_deprecated_verb(component)?;
         check_precondition_vocabulary(component)?;
-        let required_capabilities = effective_required_capabilities(component);
+        let required_capabilities = effective_required_capabilities(component, mount);
         check_capability_ceiling(component, profile, &required_capabilities)?;
         check_param_sources(component)?;
         check_selector_fields(component)?;
@@ -249,10 +249,16 @@ pub fn compile(
         let steps_for_component = step_contents.get(&component.id).unwrap_or(&empty_steps);
         let llm_calls =
             resolve_llm_calls(component, mount, project_as_authored, steps_for_component)?;
-        let realization_kind = mount
-            .realization_kind
-            .clone()
-            .unwrap_or_else(|| component.realization_kind.clone());
+        let realization_kind = match mount.realization_kind.clone() {
+            Some(kind) => kind,
+            None => component.effective_realization_kind().ok_or_else(|| {
+                CompileError(format!(
+                    "component '{}' declares type '{}', which implies no realization_kind; \
+                     declare 'realization_kind' explicitly",
+                    component.id, component.component_type
+                ))
+            })?,
+        };
 
         let prompt_fragment =
             render_prompt_fragment(component, project_as_authored, steps_for_component)?;
@@ -945,7 +951,60 @@ fn first_component_call_cycle(edges: &[Vec<usize>]) -> Option<Vec<usize>> {
     None
 }
 
-/// Rejects a component whose `required_capabilities` reaches outside the profile's declared
+/// The step tiers a mount actually runs, in first-appearance step order: each step's authored
+/// tier, unless the mount's `tier_overrides` replaces it.
+fn effective_step_tiers(component: &ComponentFile, mount: &ProfileComponentMount) -> Vec<String> {
+    component
+        .llm_steps
+        .iter()
+        .map(|step| effective_step_tier(step, mount))
+        .collect()
+}
+
+fn effective_step_tier(step: &LlmStep, mount: &ProfileComponentMount) -> String {
+    mount
+        .tier_overrides
+        .as_ref()
+        .and_then(|overrides| overrides.get(&step.name))
+        .cloned()
+        .unwrap_or_else(|| step.tier.clone())
+}
+
+/// The component's effective `required_capabilities`, as the IR carries it and as
+/// `capability_ceiling` checks it: the declared entries in authored order, then — each only when
+/// not already present — the `llm:<tier>` of every effective step tier in first-appearance step
+/// order, then `component_invocation` when any step declares a component call.
+///
+/// Capabilities a node's *shape* implies (`llm:per_step_tier`, `scheduler`, `render_contract`, …)
+/// are not added here: an author still declares them, and every dispatcher implies them again at
+/// resolution. A component that already declares every `llm:<tier>` it uses compiles to exactly
+/// its declared list plus `component_invocation`, as before tiers were derived.
+fn effective_required_capabilities(
+    component: &ComponentFile,
+    mount: &ProfileComponentMount,
+) -> Vec<String> {
+    let mut required = component.required_capabilities.clone();
+    let mut push_missing = |capability: String| {
+        if !required.contains(&capability) {
+            required.push(capability);
+        }
+    };
+    let tiers = effective_step_tiers(component, mount);
+    for tier in &tiers {
+        push_missing(format!("llm:{tier}"));
+    }
+    if component
+        .llm_steps
+        .iter()
+        .any(|step| !step.component_calls.is_empty())
+    {
+        push_missing(COMPONENT_INVOCATION_CAPABILITY.to_string());
+    }
+    required
+}
+
+/// Rejects a component whose effective `required_capabilities` (declared plus derived — see
+/// [`effective_required_capabilities`]) reaches outside the profile's declared
 /// `config.capability_ceiling`, if one is declared.
 ///
 /// This is a compile-time *authorization* gate ("may this profile's components require this"),
@@ -953,27 +1012,11 @@ fn first_component_call_cycle(edges: &[Vec<usize>]) -> Option<Vec<usize>> {
 /// still goes through against a target's profile ("can the target honor it") — the two are not
 /// the same check and neither substitutes for the other.
 ///
-/// A profile with no ceiling (the default) skips this check entirely: every component's
-/// `required_capabilities` is accepted as-is, exactly as before this field existed.
+/// A profile with no ceiling (the default) skips this check entirely.
 ///
 /// Containment is exact string-set membership only — no hierarchy or prefix inference on the `:`
 /// qualifier some capability names use. A ceiling of `sql_execution` does not admit a requirement
 /// of `sql_execution:read_only`; a profile that means to allow both must list both.
-fn effective_required_capabilities(component: &ComponentFile) -> Vec<String> {
-    let mut required = component.required_capabilities.clone();
-    if component
-        .llm_steps
-        .iter()
-        .any(|step| !step.component_calls.is_empty())
-        && !required
-            .iter()
-            .any(|capability| capability == COMPONENT_INVOCATION_CAPABILITY)
-    {
-        required.push(COMPONENT_INVOCATION_CAPABILITY.to_string());
-    }
-    required
-}
-
 fn check_capability_ceiling(
     component: &ComponentFile,
     profile: &ProfileFile,
@@ -1000,15 +1043,15 @@ fn check_capability_ceiling(
 /// Enforces the `conditional`/`when` relationship on every `llm_step` of a component:
 /// - `conditional: true` with no `when` is a loud-fail — bare `conditional` no longer expresses a
 ///   condition on its own; compile refuses to guess it.
-/// - `when` declared without `conditional: true` is also a loud-fail (a guard with nothing to
-///   guard is very likely an authoring mistake, not an intentional no-op).
-/// - When both are present, `when.guard` must be a member of [`GUARD_VOCABULARY`] and
+/// - `when` declared beside `conditional: false` is also a loud-fail — the two contradict each other.
+/// - `when` declared with `conditional` omitted makes the step conditional (`when` implies it).
+/// - Whenever `when` is present, `when.guard` must be a member of [`GUARD_VOCABULARY`] and
 ///   `when.target` must be non-empty; `on_flag` additionally requires a dotted
 ///   `artifact.field` target (the guard reads a structured field off a produced artifact).
 fn check_when_guards(component: &ComponentFile) -> Result<(), CompileError> {
     for step in &component.llm_steps {
-        match (&step.conditional, &step.when) {
-            (true, None) => {
+        match (step.conditional, &step.when) {
+            (Some(true), None) => {
                 return Err(CompileError(format!(
                     "conditional step '{}' on component '{}' has no 'when' guard — bare \
                      'conditional: true' no longer implies a condition; declare 'when: {{ guard: \
@@ -1018,16 +1061,16 @@ fn check_when_guards(component: &ComponentFile) -> Result<(), CompileError> {
                     GUARD_VOCABULARY.join(", ")
                 )));
             }
-            (false, Some(_)) => {
+            (Some(false), Some(_)) => {
                 return Err(CompileError(format!(
-                    "step '{}' on component '{}' declares a 'when' guard but is not \
-                     'conditional: true' — a guard with nothing to guard is refused rather than \
-                     silently ignored",
+                    "step '{}' on component '{}' declares a 'when' guard but sets \
+                     'conditional: false' — a 'when' guard makes the step conditional; drop \
+                     'conditional' or the guard",
                     step.name, component.id
                 )));
             }
-            (true, Some(when)) => validate_when_guard(when, step, component)?,
-            (false, None) => {}
+            (Some(true) | None, Some(when)) => validate_when_guard(when, step, component)?,
+            (Some(false) | None, None) => {}
         }
     }
     Ok(())
@@ -1351,10 +1394,7 @@ fn resolve_guardrail_locked(
                 )))
             }
         }
-        (None, None) => Err(CompileError(format!(
-            "guardrail '{}' on component '{}' must declare 'locked' or 'overridable'",
-            guardrail.name, component.id
-        ))),
+        (None, None) => Ok(true),
     }
 }
 
@@ -1443,12 +1483,7 @@ fn resolve_llm_calls(
         .llm_steps
         .iter()
         .map(|step| {
-            let tier = mount
-                .tier_overrides
-                .as_ref()
-                .and_then(|overrides| overrides.get(&step.name))
-                .cloned()
-                .unwrap_or_else(|| step.tier.clone());
+            let tier = effective_step_tier(step, mount);
             let prompt = render_step_body(component, step, project_as_authored, step_contents)?;
             let when = step
                 .when
@@ -1459,7 +1494,7 @@ fn resolve_llm_calls(
                 "tier": tier,
                 "consumes": step.consumes,
                 "produces": step.produces,
-                "conditional": step.conditional,
+                "conditional": step.is_conditional(),
                 "when": when,
                 "prompt": prompt,
             });

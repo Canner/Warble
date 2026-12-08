@@ -10,8 +10,6 @@
 # merely paraphrased it would leave the rewrite unexercised and passing.
 
 id: propose_changes
-type: analytical
-realization_kind: skill
 
 binding_mode: pinned
 context_requirements:
@@ -19,19 +17,14 @@ context_requirements:
 context_precondition:
   - { predicate: wren_project_exists }
 
-params: []
 llm_steps:
   - { name: propose, tier: strong, prompt_ref: steps/propose.md, produces: enrichment_proposal }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: read_only_execution, locked: true }
+  - read_only_execution
 required_capabilities:
   - semantic_introspection
-  - llm:strong
-borrowed_actions: []
 effect:
   render_blocks: [diff]
-  outcome: { kind: none }
 eval:
   template_ref: eval/
   metrics: [proposal_soundness, sink_routing]

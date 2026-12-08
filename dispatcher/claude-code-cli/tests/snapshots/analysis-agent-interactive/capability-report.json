@@ -32,13 +32,13 @@
           "provided_by": "runtime"
         },
         {
-          "capability": "llm:strong",
+          "capability": "llm:cheap",
           "criticality": "required",
           "outcome": "native",
           "provided_by": "runtime"
         },
         {
-          "capability": "llm:cheap",
+          "capability": "llm:strong",
           "criticality": "required",
           "outcome": "native",
           "provided_by": "runtime"

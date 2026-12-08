@@ -56,22 +56,11 @@
 //! let binding: BindingFile = serde_yaml::from_str("kind: external\nproject: ./warehouse\n")?;
 //! let component: ComponentFile = serde_yaml::from_str(concat!(
 //!     "id: hello\n",
-//!     "type: analytical\n",
-//!     "realization_kind: skill\n",
-//!     "binding_mode: runtime_selected\n",
 //!     "llm_steps:\n",
 //!     "  - name: say_hello\n",
 //!     "    tier: cheap\n",
 //!     "    prompt_ref: steps/say_hello.md\n",
-//!     "trigger:\n",
-//!     "  kind: one_shot\n",
-//!     "guardrails:\n",
-//!     "  - name: read_only_execution\n",
-//!     "    locked: true\n",
-//!     "effect:\n",
-//!     "  render_blocks: []\n",
-//!     "  outcome:\n",
-//!     "    kind: none\n",
+//!     "guardrails: [read_only_execution]\n",
 //! ))?;
 //!
 //! let mut components = HashMap::new();
@@ -90,6 +79,9 @@
 //!     &SlotContents::default(),
 //! )?;
 //! assert_eq!(ir["warble_ir_version"], "0.9");
+//! // Omitted fields take their defaults, and the step's tier becomes a derived capability.
+//! assert_eq!(ir["components"][0]["realization_kind"], "skill");
+//! assert_eq!(ir["components"][0]["required_capabilities"][0], "llm:cheap");
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
