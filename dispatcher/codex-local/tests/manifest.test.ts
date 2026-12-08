@@ -74,7 +74,7 @@ test("Ask target description stays distinct from GenBI product enablement", () =
     lifecycle_operations: ["start", "resume", "read", "turn", "steer", "interrupt", "fork"],
     supported_components: ["answer_query"],
     tiers: ["cheap", "strong"],
-    capabilities: ["sql_execution:read_only", "llm:per_step_tier", "llm:strong", "llm:cheap"],
+    capabilities: ["sql_execution:read_only", "llm:per_step_tier", "llm:cheap", "llm:strong"],
     tools: ["get_context", "run_sql"],
     guardrails: [
       "read_only_execution",

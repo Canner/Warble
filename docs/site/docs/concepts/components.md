@@ -1,6 +1,6 @@
 ---
 title: Components
-description: "A component is the reusable behavior unit (a \"data verb\") a profile mounts — a manifest and prompt templates carrying a type and a required realization_kind."
+description: "A component is the reusable behavior unit (a \"data verb\") a profile mounts — a manifest and prompt templates carrying a type and a realization_kind derived from it unless authored."
 ---
 
 A component is one reusable "data verb" — `generate_dashboard`, `answer_query`, `explain_change` —
@@ -15,13 +15,13 @@ supplies the concrete context, bind values, and supported mount fields. That's w
 same `generate_dashboard` component can be mounted, unmodified, by any profile over any semantic
 layer that satisfies its preconditions.
 
-## Type and required `realization_kind`
+## Type and `realization_kind`
 
-`type` classifies *what kind of behavior* a component is. `realization_kind` says how it connects
-to the LLM and must be authored explicitly in every `component.yml`; the parser does not derive a
-default from `type`.
+`type` classifies *what kind of behavior* a component is, and defaults to `analytical`.
+`realization_kind` says how it connects to the LLM; when a `component.yml` leaves it out, compile
+derives it from `type` by this table.
 
-| `type` | conventional `realization_kind` | why | v1 |
+| `type` | derived `realization_kind` | why | v1 |
 | --- | --- | --- | --- |
 | `analytical` | `skill` | read-only query/render; the driver runs it in-loop | implemented |
 | `assertive` | `tool` | monitoring: its own tier + an alerting boundary | implemented |
@@ -29,9 +29,11 @@ default from `type`.
 | `constitutive` | `gated-tool` | reads raw input and proposes a scoped semantic-context mutation | implemented |
 | `orchestrating` | `skill` | routes to sub-agents, called as tools | scaffolded |
 
-Shipped components conventionally use `skill` (in-loop instructions the driver follows directly),
-`tool` (its own tier-bound call), or `gated-tool` (a tool call behind an approval gate). A profile
-mount may replace the authored `realization_kind`; the compiler does not infer it from `type`.
+The three values are `skill` (in-loop instructions the driver follows directly), `tool` (its own
+tier-bound call), and `gated-tool` (a tool call behind an approval gate). An authored
+`realization_kind` wins over the derived one, and a profile mount may replace either. Guardrails are
+the exception to this kind of convenience: a component always lists its own, and none is ever
+inferred from `type`.
 `analytical`, `assertive`, `mutating`, and `constitutive` have shipped compiler and dispatcher paths
 (subject to each target's wall-hit matrix); `orchestrating` remains a
 documented, loud-failing extension point — dispatching it today is a clean wall-hit, never a wrong

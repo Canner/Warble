@@ -9,8 +9,6 @@
 # (`on_failure(generate_sql)`), not a WHEN-expression.
 
 id: answer_query
-type: analytical
-realization_kind: skill
 
 description: >-
   Answer one natural-language question about the bound semantic model: resolve the intent, generate
@@ -22,13 +20,10 @@ examples:
   - "How many orders shipped late in March?"
   - "Compare average order value between new and returning customers."
 
-binding_mode: runtime_selected
 context_requirements:
   - "a bound semantic context (semantic layer) to query"
 context_precondition:
   - { predicate: mdl_parseable }
-
-params: []
 
 llm_steps:
   - { name: resolve_intent, tier: cheap, prompt_ref: steps/resolve_intent.md,
@@ -37,28 +32,20 @@ llm_steps:
   - { name: generate_sql, tier: strong, prompt_ref: steps/generate_sql.md,
       consumes: [query_intent], produces: query_result }
   - { name: repair_sql, tier: strong, prompt_ref: steps/repair_sql.md,
-      consumes: [query_result], produces: repaired_result, conditional: true,
+      consumes: [query_result], produces: repaired_result,
       when: { guard: on_failure, target: generate_sql } }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: read_only_execution, locked: true }
+  - read_only_execution
   - { name: row_limit, overridable: true, threshold: 1000 }
   - { name: statement_timeout, overridable: true, threshold: 30 }
-  - { name: deterministic_gate, locked: true }
+  - deterministic_gate
 required_capabilities:
   - sql_execution:read_only
   - llm:per_step_tier
-  - llm:strong
-  - llm:cheap
-borrowed_actions: []
 
-effect:
-  # answer_query returns its verified terminal JSON value to either a direct caller or a composing
-  # component. It does not own a render contract or artifact; a parent such as generate_dashboard
-  # validates the normalized value and remains the sole owner of the final render envelope.
-  render_blocks: []
-  outcome:
-    kind: none
+# answer_query returns its verified terminal JSON value to either a direct caller or a composing
+# component. It does not own a render contract or artifact; a parent such as generate_dashboard
+# validates the normalized value and remains the sole owner of the final render envelope.
 
 eval:
   template_ref: eval/

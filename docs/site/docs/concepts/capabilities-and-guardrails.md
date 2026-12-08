@@ -49,8 +49,9 @@ defines a metric N dashboards depend on."
 Where a capability is what a component *needs*, a **guardrail** is a constraint declared *on* it —
 `read_only_execution`, a scoped `artifact_write`, and so on. Guardrails resolve to a single
 `locked` boolean: `locked: true` means no profile mounting that component may patch it, and trying
-to is a **compile-time loud-fail**, not a silently accepted override. `locked: false` (authored as
-`overridable: true`) means a profile may patch the resolved `locked` value. It does **not** expose
+to is a **compile-time loud-fail**, not a silently accepted override. A guardrail is locked unless
+its component says otherwise, so a bare name such as `- read_only_execution` is locked. `locked:
+false` (authored as `overridable: true`) means a profile may patch the resolved `locked` value. It does **not** expose
 the guardrail's threshold, cadence, scope, or routing as profile-tunable fields; those authored
 values are preserved unchanged.
 

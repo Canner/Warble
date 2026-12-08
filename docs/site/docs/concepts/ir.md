@@ -29,8 +29,9 @@ component, and nothing it needs to guess:
 - **The render contract** — `effect.render_blocks`, typed block schemas (`kpi_card`, `table`,
   `chart`, …) a component's output must conform to.
 - **Required capabilities** — a flat list of what the component needs of its runtime
-  (`sql_execution:read_only`, `llm:per_step_tier`, `render_contract`, …), resolved per target at
-  dispatch, never assumed.
+  (`sql_execution:read_only`, `llm:per_step_tier`, `render_contract`, …): what it declared, plus the
+  `llm:<tier>` of each step tier, which compile derives. Resolved per target at dispatch, never
+  assumed.
 - **Context binding** — explicit `null` for context-free profiles; otherwise the coarse locator plus the adapter-dependent fine-grained result. Wren
   projects carry metrics/dimensions/lineage, raw sources carry an empty semantic inventory while
   answering raw-shape probes, and external bindings omit `context_binding.resolved`. See

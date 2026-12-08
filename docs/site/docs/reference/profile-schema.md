@@ -170,13 +170,14 @@ components:
 ```
 
 The shorthand accepts only `id`, non-empty `prompt`, optional `description` and optional `tier`
-(default `cheap`). It expands to `type: analytical`, `realization_kind: skill`,
-`binding_mode: runtime_selected` (used only when a context is bound), one step named `respond`,
-`trigger: {kind: one_shot}`, locked `read_only_execution`, `llm:<tier>` capability, and an empty
-render contract with outcome `none`. Native Claude Code grants Read for this shape, not data or
-write tools. Prompt requests to avoid tools remain instructions rather than permission changes.
-A full component requires its existing explicit anatomy/guardrails: the shorthand does not infer
-permissions for additional fields. Unknown shorthand fields, combined `use`/inline definitions,
+(default `cheap`). It expands to one step named `respond` and a locked `read_only_execution`
+guardrail; everything else is the full component's own default (see
+[Defaults and derived values](#defaults-and-derived-values)): `type: analytical`,
+`realization_kind: skill`, `binding_mode: runtime_selected` (used only when a context is bound),
+`trigger: {kind: one_shot}`, the derived `llm:<tier>` capability, and no effect (no render blocks,
+outcome `none`). Native Claude Code grants Read for this shape, not data or write tools. Prompt requests to avoid tools remain instructions rather than permission changes.
+A full component states its own guardrails and anything that departs from those defaults: the
+shorthand does not infer permissions for additional fields. Unknown shorthand fields, combined `use`/inline definitions,
 duplicate mount IDs and unknown mount fields fail instead of being silently ignored.
 
 The same shorthand works in an extracted `components/<id>/component.yml`. Moving between inline,
@@ -256,17 +257,29 @@ authoring surface of the current component manifest.
 ### `component.yml`, field by field
 
 Fields marked **[spine]** exist on every component (stable across types); **[type]** are
-type-specific. Real example — the canonical Hub `generate_dashboard` analytical component
-(`hub/components/generate_dashboard/`):
+type-specific. Several have defaults, and the `llm:<tier>` capabilities are derived — see
+[Defaults and derived values](#defaults-and-derived-values) — so a component writes only what
+departs from them. The smallest complete component is:
+
+```yaml
+id: answer_data_question
+llm_steps:
+  - { name: answer, tier: strong, prompt_ref: steps/answer.md }
+guardrails: [read_only_execution]
+required_capabilities: [sql_execution:read_only, semantic_introspection]
+```
+
+Real example — the canonical Hub `generate_dashboard` analytical component
+(`hub/components/generate_dashboard/`), with the defaults it relies on noted in comments:
 
 ```yaml
 # ── identity & type [spine] ──
 id: generate_dashboard
-type: analytical                 # analytical | assertive | mutating | constitutive | orchestrating
-realization_kind: skill          # required; shipped components conventionally use skill | tool | gated-tool
+# type: analytical (default)     # analytical | assertive | mutating | constitutive | orchestrating
+# realization_kind: skill        # derived from type; skill | tool | gated-tool
 
 # ── context requirements (a shape, NOT a binding) [spine] ──
-binding_mode: runtime_selected   # runtime_selected | pinned
+# binding_mode: runtime_selected (default)   # runtime_selected | pinned
 context_requirements:            # human-readable shape strings; free text, not compile-validated
   - "a wren project (semantic layer) to build dashboards over"
 # No context_precondition: the dashboard orchestrates verified answers; the answer callee resolves
@@ -283,17 +296,14 @@ llm_steps:
   - { name: compose_layout, tier: cheap,  prompt_ref: steps/compose_layout.md,
       consumes: [dashboard_plan], produces: dashboard,
       component_calls: [{ alias: answer, component: answer_query }] }
-trigger: { kind: one_shot }      # one_shot | scheduled | event
+# trigger: { kind: one_shot } (default)   # one_shot | scheduled | event
 guardrails:
-  - { name: read_only_execution, locked: true }   # safety floor: never mutate data
-  - { name: artifact_write, locked: true, scope: "." }
-required_capabilities:
+  - read_only_execution                   # a bare name is a locked guardrail
+  - { name: artifact_write, scope: "." }  # locked too: no `overridable: true`
+required_capabilities:                    # llm:strong and llm:cheap are derived from the steps
   - render_contract
   - artifact_write
   - llm:per_step_tier
-  - llm:strong
-  - llm:cheap
-borrowed_actions: []
 
 # ── files the component needs on disk at run time [optional] ──
 assets:
@@ -308,8 +318,7 @@ slots:
 # ── output [effect: render blocks + typed outcome] ──
 effect:
   render_blocks: [chart, table, kpi_card]
-  outcome:
-    kind: none                   # none | assertion | mutation | dispatch
+  # outcome: { kind: none } (default)    # none | assertion | mutation | dispatch
 
 # ── evaluation [spine] ──
 eval:
@@ -320,29 +329,48 @@ eval:
 | Field | Meaning | Who sets / changes it |
 | --- | --- | --- |
 | `id` | the component's single identity: what a profile mounts with `use:` and the action name the agent exposes. The IR's `verb` key is derived from it. `verb` is accepted in `component.yml` only as a deprecated alias that must equal `id` — a differing value is a compile error; omit it in new components | component author |
-| `type` | one of the five shipped component families (see §5) | component author |
-| `realization_kind` | how it connects to the LLM. Shipped components conventionally use `skill` (in-loop instructions), `tool` (its own tier-bound call), or `gated-tool` (tool + approval gate). This required field is not defaulted from `type`; a profile may replace it. | author (profile may override) |
-| `binding_mode` | `runtime_selected` (interactive — target chosen at query time) or `pinned` (needs a fixed target, e.g. a monitor). `pinned` is realized by a `bind`-family param plus a `context_precondition` referencing it via `$param:<name>` (§2.1) — the component author wires the two together; `binding_mode` alone is descriptive, not enforced | intrinsic to the component |
+| `type` | one of the five shipped component families (see §5). Optional, default `analytical` | component author |
+| `realization_kind` | how it connects to the LLM: `skill` (in-loop instructions), `tool` (its own tier-bound call), or `gated-tool` (tool + approval gate). Optional: derived from `type` when omitted (§5); an authored value wins, and a profile mount may replace either | author (profile may override) |
+| `binding_mode` | optional, default `runtime_selected`. `runtime_selected` (interactive — target chosen at query time) or `pinned` (needs a fixed target, e.g. a monitor). `pinned` is realized by a `bind`-family param plus a `context_precondition` referencing it via `$param:<name>` (§2.1) — the component author wires the two together; `binding_mode` alone is descriptive, not enforced | intrinsic to the component |
 | `context_requirements` | human-readable shape strings — what shape of context this needs, in prose. Free text; **not** compile-validated (Hub/docs discoverability only) | author |
 | `context_precondition` | structured predicates `{ predicate, args? }`; `predicate` must be one of a **closed 11-name vocabulary** (§2.1). An `args` value may be `"$param:<name>"`, resolved against the component's own effective binds before evaluation (§2.1). Compile validates vocabulary membership and evaluates each predicate against the bound context through the injected `ContextLoader` — see §2.1 | author |
 | `params[].bind` / `params[].source` | `bind: required` → the profile MUST supply it; `bind: optional` → may, with `default`; `source: runtime-injected` → supplied by the runtime at dispatch/run time, never committed to git. Exactly one of `bind`/`source` per param — declaring both or neither is a compile error. Every `bind`-family param's **effective value** (mount-supplied, else `default`) is carried in the IR's additive `binds` facet — see [`ir-schema`](/reference/ir-schema#binds) | profile supplies binds; runtime supplies injected params |
 | `llm_steps[]` | ordered steps; each declares a `tier` + prompt template + named I/O (`consumes`/`produces`) + optional `conditional`/`when` (§6.2.1) + optional `capabilities`/`produces_exclusive` (§6.2.2) + optional same-profile `component_calls` (§6.2.3) | author (profile may override tiers) |
-| `llm_steps[].conditional` | `true` → the step only runs when its `when` guard holds. Defaults to `false`. `conditional: true` with no `when` is a compile-time loud fail (v0.3+) — see §6.2.1 | author |
-| `llm_steps[].when` | `{ guard, target }` — the closed-vocabulary guard deciding whether a `conditional` step runs (§6.2.1). Required whenever `conditional: true`; a compile error if present without `conditional: true` | author |
+| `llm_steps[].conditional` | `true` → the step only runs when its `when` guard holds. Optional: a declared `when` implies `true`; otherwise it defaults to `false`. `conditional: true` with no `when` is a compile-time loud fail (v0.3+), and so is `conditional: false` beside a `when` — see §6.2.1 | author |
+| `llm_steps[].when` | `{ guard, target }` — the closed-vocabulary guard deciding whether the step runs (§6.2.1). Declaring it makes the step conditional; required whenever `conditional: true` | author |
 | `llm_steps[].capabilities` | a subset of the component's own `required_capabilities`, naming only the ones this step actually uses. Omitting it keeps today's behavior — the step is treated as needing the component's whole `required_capabilities` set. Naming a capability outside that set is a compile-time loud fail naming both the step and the capability — see §6.2.2 | author |
 | `llm_steps[].produces_exclusive` | `true` marks this step's `produces` artifact as writable only by the step that produced it — a provenance marker on the artifact, not a runtime lock (§6.2.2). Defaults to `false` | author |
 | `llm_steps[].component_calls` | step-local `{ alias, component }` authorization; aliases and mounted targets are static and compile-validated, while `prompt_ref` decides when and how often to call (§6.2.3) | author |
-| `trigger.kind` | what starts it (see §7) | author |
-| `guardrails[]` | declared constraints; `locked: true` cannot be weakened by a profile (see §4). A profile patch can change only `locked` on an unlocked guardrail. | author locks; profile may patch an unlocked guardrail's `locked` value |
-| `guardrails[].overridable` ↔ `.locked` | authoring declares exactly one (agreeing values on both is fine); the IR always resolves and emits only `locked` — it's the single source of truth downstream. `overridable: true` normalizes to `locked: false`. Declaring both with conflicting values, or neither, is a compile error | author |
-| `required_capabilities` | what the component needs of its runtime (see §8) | author |
-| `borrowed_actions` | external actions it uses (notify, ticket, …), borrowed from the runtime | author |
-| `effect.render_blocks` | the typed output blocks it produces (see §6.3) | author |
-| `effect.outcome.kind` | its side-effect kind: `none` / `assertion` / `mutation` / `dispatch` (stable 4-value union; type-specific facets like `verdict_type`/`target`/`routable_scope` may ride on top — parsed, but not yet consumed by the MVP analytical back-ends) | author |
+| `trigger.kind` | what starts it (see §7). Optional, default `one_shot` | author |
+| `guardrails[]` | declared constraints; `locked: true` cannot be weakened by a profile (see §4). A profile patch can change only `locked` on an unlocked guardrail. **The key is required** — the list is the component's explicit safety statement, and no guardrail is ever inferred from `type`. An entry may be a bare name (`- read_only_execution`), meaning a locked guardrail with no scope or threshold | author locks; profile may patch an unlocked guardrail's `locked` value |
+| `guardrails[].overridable` ↔ `.locked` | optional; a guardrail that declares neither is locked. `overridable: true` normalizes to `locked: false`; agreeing values on both is fine, conflicting values are a compile error. The IR always resolves and emits only `locked` — it's the single source of truth downstream | author |
+| `required_capabilities` | what the component needs of its runtime (see §8). Each `llm:<tier>` its steps use is derived and need not be listed | author |
+| `borrowed_actions` | external actions it uses (notify, ticket, …), borrowed from the runtime. Optional, default empty | author |
+| `effect` | optional; when omitted, no render blocks and an outcome of `none` | author |
+| `effect.render_blocks` | the typed output blocks it produces (see §6.3). Optional, default empty | author |
+| `effect.outcome.kind` | its side-effect kind: `none` / `assertion` / `mutation` / `dispatch` (stable 4-value union; type-specific facets like `verdict_type`/`target`/`routable_scope` may ride on top — parsed, but not yet consumed by the MVP analytical back-ends). Optional, default `none` | author |
 | `eval` | `{ template_ref, metrics: [...] }` — structured eval config; present only when authored | author |
 | `brief` | optional free-form text, shared across every step of this component (see below) | author (profile mount may replace it wholesale, §3) |
 | `description` | optional one-or-two-sentence statement of what this component is *for* — written for whoever is choosing between components, not for the agent running one (see below) | author |
 | `examples` | optional list of example requests this component is the right destination for | author |
+
+#### Defaults and derived values
+
+Every field below may be left out of `component.yml`. Compile fills it in, and the IR carries the
+filled-in value exactly as if it had been written, so an omitted field and its explicit spelling
+compile to the same IR. Every explicit spelling stays valid.
+
+| Field | When omitted | Notes |
+| --- | --- | --- |
+| `type` | `analytical` | |
+| `realization_kind` | derived from `type`: `analytical`/`orchestrating` → `skill`, `assertive` → `tool`, `mutating`/`constitutive` → `gated-tool` | An authored value wins; a profile mount's `realization_kind` wins over both. A `type` outside this table must declare it |
+| `binding_mode` | `runtime_selected` | |
+| `trigger` | `{ kind: one_shot }` | |
+| `effect` | `{ render_blocks: [], outcome: { kind: none } }` | Each half defaults on its own |
+| `params`, `context_requirements`, `context_precondition`, `borrowed_actions`, `required_capabilities` | empty | |
+| `llm_steps[].conditional` | `true` when the step declares `when`, else `false` | `conditional: false` beside a `when` is a compile error |
+| `guardrails[]` entry | a bare name, or a mapping declaring neither `locked` nor `overridable`, is locked | The `guardrails` key itself stays **required**. No guardrail is ever inferred from `type` or anything else |
+| `llm:<tier>` in `required_capabilities` | derived: one entry per distinct effective step tier (after a mount's `tier_overrides`), in first-appearance step order, appended after the declared entries when not already declared | The IR carries them and `capability_ceiling` checks them. Capabilities a node's *shape* implies — `llm:per_step_tier`, `scheduler`, `event_bus`, `render_contract`, `version_control`, `write_authz`, `context_write_authz` — are **not** derived: declare them as before (§8) |
 
 > **Compiler coverage.** The compiler resolves and validates every field shown above, including
 > `context_precondition`, `params[].source`, `llm_steps[].conditional`/`when`, the `guardrails`
@@ -686,7 +714,7 @@ The full mount-entry vocabulary (`components[]`):
 | `bind` | supplies values for the component's `bind`-family params (both `required` and `optional`) — a pinned target, scope, … . An unsupplied `bind: optional` param falls back to its declared `default`; missing with no `default` leaves it without an effective value (only safe if nothing references it via `$param:`, see §2.1). Every effective value — supplied or defaulted — reaches the IR's additive `binds` facet |
 | `config` | non-null values are rejected because this legacy field was previously ignored; remove it to preserve behavior or deliberately use `bind` for declared parameters. Null equals omission; profile-level `config.capability_ceiling` is unaffected |
 | `tier_overrides` | overrides an individual step's `tier`, e.g. `{ compose_layout: strong }` |
-| `realization_kind` | replaces the component's authored realization kind; the component field itself is required and has no type-derived default |
+| `realization_kind` | replaces the component's realization kind, whether authored or derived from its `type` |
 | `guardrails` | map of guardrail name to a patch containing only `locked`; attempting to patch a component guardrail that is locked is a compile error |
 | `brief` | replaces the mounted component's own `brief` **wholesale** — never merged. Absent on the mount, the component's own `brief` (if any) is used unchanged; present on the mount, it fully replaces the component's `brief` (even to the empty string), and there is no trace of the component's own text in the IR |
 
@@ -838,7 +866,7 @@ config:
     - component_invocation
     - sql_execution:read_only
     - llm:per_step_tier
-    - llm:strong
+    - llm:strong        # derived from the components' step tiers, and still checked
     - llm:cheap
 
 components:
@@ -855,9 +883,10 @@ one, confirm it reached the IR's `config` block before relying on it.
 Note this is the *profile's own* `config:`, not a mount entry's `config` (§3, mount table above) —
 non-null values there are rejected because they were previously ignored. `capability_ceiling`
 bounds what **any** component this profile mounts is allowed to declare in its own
-`required_capabilities`: a mounted component whose `required_capabilities` names a capability
-outside the declared ceiling fails compile, naming both the component's requirement and the
-profile's declared set. See [§8](#8-guardrails-and-capabilities) for how this differs from
+`required_capabilities`, including the `llm:<tier>` entries compile derives from its steps: a mounted
+component whose effective `required_capabilities` names a capability outside the declared ceiling
+fails compile, naming both the component's requirement and the profile's declared set. Capabilities
+only a dispatcher implies from a node's shape are not part of that list and are not checked here. See [§8](#8-guardrails-and-capabilities) for how this differs from
 capability resolution.
 
 `capability_ceiling` is optional. A profile that omits it compiles exactly as before this field
@@ -1092,11 +1121,11 @@ matches what the service serves is the host resolver's question to answer.
 
 ## 5. Component types and realization kind
 
-The `type` classifies the behavior. `realization_kind` says how it wires to the LLM and is a
-required authored field; the parser does not derive it from `type`. The table records the
-conventions used by shipped components:
+The `type` classifies the behavior. `realization_kind` says how it wires to the LLM. When a
+component omits it, compile derives it from `type` by this table; an authored value, or a profile
+mount's override, wins:
 
-| `type` | conventional `realization_kind` | why | v1 |
+| `type` | derived `realization_kind` | why | v1 |
 | --- | --- | --- | --- |
 | `analytical` | `skill` | read-only query/render; the driver runs it in-loop | ✅ implemented |
 | `assertive` | `tool` | monitoring: its own tier + an alerting boundary | ✅ implemented |
@@ -1239,16 +1268,17 @@ llm_steps:
   - { name: generate_sql, tier: strong, prompt_ref: steps/generate_sql.md,
       consumes: [query_intent], produces: query_result }
   - { name: repair_sql, tier: strong, prompt_ref: steps/repair_sql.md,
-      consumes: [query_result], produces: repaired_result, conditional: true,
-      when: { guard: on_failure, target: generate_sql } }
+      consumes: [query_result], produces: repaired_result,
+      when: { guard: on_failure, target: generate_sql } }   # `when` implies conditional: true
 ```
 
 Compile enforces the full `(conditional, when)` matrix as a loud fail, never a guess:
 
 - `conditional: true` with **no** `when` — refused. Bare `conditional: true` no longer implies a
   condition; the author must name one.
-- `when` present but `conditional` is **not** `true` — refused. A guard with nothing to guard is an
-  authoring mistake, not a no-op.
+- `when` present and `conditional` omitted — the step is conditional; `conditional: true` beside it
+  is redundant but valid.
+- `when` present with `conditional: false` — refused. The two contradict each other.
 - `when.guard` not in the vocabulary above, an empty `when.target`, or an `on_flag` target with no
   `.` (it must be a dotted `artifact.field`) — all refused.
 - `conditional: false` (the default) with no `when` — the ordinary, unconditional case; valid.
@@ -1366,9 +1396,13 @@ Guardrails are declared constraints. Each is either:
 - **`overridable: true`** — normalizes to `locked: false` in the resolved IR. A profile may patch
   only the resulting `locked` value, using a map-shaped mount patch such as
   `guardrails: { verbosity: { locked: true } }`; it cannot tune threshold, cadence, alert routing,
-  or other guardrail data. A guardrail must declare exactly one of `locked`/`overridable` (agreeing
-  values on both is fine); declaring both with conflicting values, or neither, is a compile-time
-  loud-fail.
+  or other guardrail data. Agreeing values on both `locked` and `overridable` are fine; conflicting
+  values are a compile-time loud-fail.
+
+A guardrail that declares neither — a bare name such as `- read_only_execution`, or a mapping such
+as `{ name: artifact_write, scope: "." }` — is **locked**: leaving a guardrail open has to be written
+down. The `guardrails` key itself is required, even when the list is empty, and compile never infers
+a guardrail from `type` or anything else.
 
 Two guardrails are kept on **separate axes** because writing a dashboard file is not the same as
 mutating the warehouse:
@@ -1395,7 +1429,9 @@ write.
 ### Capabilities — what the component needs of its runtime
 
 `required_capabilities` lists what the component needs (e.g. `sql_execution:read_only`,
-`render_contract`, `llm:per_step_tier`, `scheduler`). At dispatch, each is resolved against the
+`render_contract`, `llm:per_step_tier`, `scheduler`). Compile appends the `llm:<tier>` of each step
+tier the component uses, so those need not be listed; everything else is declared. At dispatch, each
+is resolved against the
 target's profile as **native / realize-via / degrade / fail**; safety-critical capabilities never
 silently degrade, and an unmet required capability aborts with a clear error. See
 [`capability-model`](/reference/capability-model).

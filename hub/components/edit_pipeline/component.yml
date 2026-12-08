@@ -19,7 +19,6 @@
 # ── identity & type [spine] ──
 id: edit_pipeline
 type: mutating
-realization_kind: gated-tool
 
 # ── Context requirements [spine] ──
 binding_mode: pinned
@@ -47,15 +46,14 @@ llm_steps:
       produces: blast_assessment }
   - { name: generate_edit, tier: strong, prompt_ref: steps/generate_edit.md,
       consumes: [blast_assessment], produces: edit_diff }
-trigger: { kind: one_shot }
 guardrails:
   # The mutating safety floor — all locked; a profile cannot weaken them (see docs/spec/capability-model.md §3).
-  - { name: must_dry_run, locked: true }             # propose a diff first; never blind-apply
-  - { name: human_approval, locked: true }           # apply gated on a human — headless loud-fails
-  - { name: blast_radius_limit, locked: true,        # the moat gate: radius vs threshold
+  - must_dry_run                                     # propose a diff first; never blind-apply
+  - human_approval                                   # apply gated on a human — headless loud-fails
+  - { name: blast_radius_limit,                     # the moat gate: radius vs threshold
       threshold: { max_severity: structural, max_downstream: 5, protected: [] } }
-  - { name: rollback_available, locked: true }       # a git checkpoint before apply (borrowed VCS)
-  - { name: write_authz, locked: true, scope: "models/" }  # data-write, scoped to the models dir
+  - rollback_available                               # a git checkpoint before apply (borrowed VCS)
+  - { name: write_authz, scope: "models/" }  # data-write, scoped to the models dir
 
 required_capabilities:
   - sql_execution:read_only   # borrowed: dry-run analysis of the current definition via the bound query capability
@@ -63,9 +61,6 @@ required_capabilities:
   - version_control           # borrowed (git): checkpoint + rollback
   - human_approval            # LOCKED gate → resolves fail on a target with no human (headless)
   - blast_radius              # provided_by warble: the GATE, not the analysis (fine-grained binding)
-  - llm:cheap                 # assess_blast_radius tier
-  - llm:strong                # generate_edit tier
-borrowed_actions: []
 
 # ── output [effect] ──
 effect:

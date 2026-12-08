@@ -339,7 +339,7 @@ narrower capability must list it explicitly alongside (or instead of) the broade
     { "name": "artifact_write", "locked": true, "scope": "." }
   ],
   "trigger": { "kind": "one_shot" },      // one_shot | scheduled | event
-  "required_capabilities": [              // declarations plus shape-implied requirements
+  "required_capabilities": [              // declarations, derived llm:<tier>, component_invocation
     "render_contract", "artifact_write", "llm:per_step_tier", "llm:strong", "llm:cheap",
     "component_invocation"
   ],
@@ -503,8 +503,9 @@ Compile enforces the full `(conditional, when)` matrix as a loud fail:
 
 - `conditional: true` with no `when` — refused; bare `conditional: true` no longer implies a
   condition.
-- `when` present without `conditional: true` — refused; a guard with nothing to guard is refused
-  rather than silently ignored.
+- `when` present with `conditional` omitted — the step is conditional (`when` implies it); the IR
+  carries `conditional: true`.
+- `when` present with `conditional: false` — refused; the two contradict each other.
 - an unknown `guard` name, an empty `target`, or an `on_flag` target with no `.` — all refused.
 
 This shape was introduced as part of the `0.3` IR contract. Whether — and how — a back-end realizes
@@ -607,11 +608,13 @@ Authoring may declare `locked` and/or `overridable` on a guardrail, but the **IR
 is locked, while downstream consumers may also inspect the guardrail's `name`, `scope`, and
 `threshold` to select and configure enforcement. At compile:
 
-- authoring may declare exactly **one** of `locked` or `overridable` (`overridable: true` normalizes
+- authoring may declare **one** of `locked` or `overridable` (`overridable: true` normalizes
   to `locked: false`);
+- declaring **neither** — a bare-name entry such as `- read_only_execution`, or a mapping with no
+  lock key — normalizes to `locked: true`;
 - declaring **both**, if they agree (`locked: true` + `overridable: false`, or `locked: false` +
   `overridable: true`), is accepted and normalized the same way;
-- declaring **both** with a contradiction, or declaring **neither**, is a loud compile-time fail.
+- declaring **both** with a contradiction is a loud compile-time fail.
 
 #### `eval` and `eval_ref`
 
@@ -851,7 +854,17 @@ ordering from it.
    - `profile.components[].config` is accepted by the parser but ignored by the compiler; it does
      not override defaults, cadence, thresholds, or any other behavior.
    - `profile.components[].tier_overrides.{step}` overrides that step's `tier` in `llm_calls`.
-   - `realization_kind`: the component's required authored value unless the profile mount replaces it.
+   - `realization_kind`: the profile mount's value when it sets one, else the component's authored
+     value, else the one its `type` implies (`analytical`/`orchestrating` → `skill`, `assertive` →
+     `tool`, `mutating`/`constitutive` → `gated-tool`); a `type` outside that table with neither is a
+     compile error.
+   - Omitted component fields take their authoring defaults (`type: analytical`,
+     `binding_mode: runtime_selected`, `trigger.kind: one_shot`, empty `render_blocks`,
+     `outcome.kind: none`, `conditional` implied by `when`) — see `authoring`, "Defaults and
+     derived values". The IR carries the filled-in values, so it has no notion of "omitted".
+   - `required_capabilities`: the declared entries in authored order, then the `llm:<tier>` of every
+     distinct effective step tier (after `tier_overrides`) not already declared, in first-appearance
+     step order, then `component_invocation` when a step declares a component call.
 3. **Fill required binds**: every component `params[].bind: required` must be supplied by
    `profile.components[].bind`. Missing → **compile error** (loud fail). Then **resolve effective
    binds**: for every `bind`-family param (required or optional), its effective value is the
@@ -871,8 +884,8 @@ ordering from it.
 5. **Validate `params` shape**: each entry must declare exactly one of `bind`/`source`; `source`, if
    present, must be `"runtime-injected"`. Violations → **compile error** (loud fail).
 6. **Normalize `guardrails[].locked`**: resolve authored `locked`/`overridable` down to a single
-   `locked` boolean per the rule above; contradictory or absent declarations → **compile error**
-   (loud fail).
+   `locked` boolean per the rule above (neither declared → locked); contradictory declarations →
+   **compile error** (loud fail).
 7. **context_binding**: absent profile context emits explicit `null` at root and each node.
    With a binding, `project` = resolved path from `context/binding.yml` `project:`
    (kept as-authored: relative paths stay relative to the project-dir). `binding_mode` from component.
@@ -897,10 +910,11 @@ ordering from it.
 | `$param:` references an undeclared param | a `context_precondition[].args` value is `"$param:<name>"` and `<name>` is not one of the component's own `params[]` | `precondition arg '<key>' on component '<id>' references '$param:<name>', but '<name>' is not a declared param of this component` |
 | param bind/source exclusion | a `params[]` entry declares both `bind` and `source`, or neither | `param '<name>' must declare exactly one of 'bind' or 'source' for component '<id>'` |
 | unknown param source | `params[].source` present but not `"runtime-injected"` | `unknown param source '<value>' for param '<name>' on component '<id>'` |
-| contradictory/absent guardrail lock state | a `guardrails[]` entry declares neither `locked` nor `overridable`, or declares both with conflicting values | `guardrail '<name>' on component '<id>' must declare exactly one (agreeing) of 'locked'/'overridable'` |
+| contradictory guardrail lock state | a `guardrails[]` entry declares both `locked` and `overridable` with conflicting values | `guardrail '<name>' on component '<id>' declares contradictory locked/overridable` |
+| underivable `realization_kind` | a component omits `realization_kind`, its `type` is outside the derivation table, and its mount sets none | `component '<id>' declares type '<type>', which implies no realization_kind; declare 'realization_kind' explicitly` |
 | unknown authoring field | `component.yml` (the `ComponentFile` and its nested structs) contains a field the schema does not recognize | `unknown field '<name>'` (serde `deny_unknown_fields`) — note: applies to `component.yml` only in this phase, not `profile.yml` / `context/binding.yml` |
 | conditional step missing `when` | `llm_steps[].conditional: true` with no `when` | `conditional step '<name>' on component '<id>' has no 'when' guard — …` |
-| `when` guard without `conditional` | `llm_steps[].when` present but `conditional` is not `true` | `step '<name>' on component '<id>' declares a 'when' guard but is not 'conditional: true' …` |
+| `when` guard beside `conditional: false` | `llm_steps[].when` present and `conditional: false` | `step '<name>' on component '<id>' declares a 'when' guard but sets 'conditional: false' …` |
 | unknown `when` guard name | `llm_steps[].when.guard` not in the closed 3-name vocabulary (`on_failure`/`on_flag`/`on_missing`) | `unknown guard '<name>' in step '<step>' of component '<id>' …` |
 | `when` guard invalid target | `llm_steps[].when.target` is empty, or `guard: on_flag` with a non-dotted target | `guard '<name>' in step '<step>' of component '<id>' has an empty target` / `… expects a dotted 'artifact.field' target …` |
 | duplicate step name | two `llm_steps[]` entries share the same `name` | `duplicate step name '<name>' on component '<id>' — step names must be unique within a component` |
@@ -928,8 +942,9 @@ ordering from it.
 | authored asset `hash` / `bytes` | `component.yml` supplies either field on an `assets[]` entry; both are compile-computed and not authorable | `unknown field 'hash'` / `unknown field 'bytes'` (serde `deny_unknown_fields`) |
 | slot variant reference escapes its directory / is missing | a `slots[].variants` value is absolute, contains `..`, or names no existing file (the shared file-reference rule, as for `prompt_ref`) | `slot '<name>' variant '<key>' must be a relative path inside its own directory …` / `… does not exist: <path>` |
 
-`required_capabilities` is **declared only** in this POC (not enforced by the compiler;
-enforcement is the dispatcher/runtime's job) — except against a profile's `config.capability_ceiling`,
+`required_capabilities` is **declared** — plus the `llm:<tier>` entries and `component_invocation`
+that compile derives — and is not enforced by the compiler (enforcement is the dispatcher/runtime's
+job) — except against a profile's `config.capability_ceiling`,
 which the compiler does check at compile time (see [`capability_ceiling`](#capability_ceiling-additive-since-v07)
 above). The ceiling check is an authorization gate on what a component may declare; it never
 substitutes for, and is unaffected by, the dispatch-time resolution that still happens later.

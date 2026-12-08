@@ -188,8 +188,8 @@
       "required_capabilities": [
         "sql_execution:read_only",
         "llm:per_step_tier",
-        "llm:strong",
-        "llm:cheap"
+        "llm:cheap",
+        "llm:strong"
       ],
       "trigger": {
         "kind": "one_shot"

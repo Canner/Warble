@@ -39,15 +39,13 @@ pub(crate) fn parse_component(value: Value) -> Result<ComponentFile, String> {
         return Err("simple component id, prompt and tier must be non-empty".into());
     }
     // No data/write tools, effects, arbitrary classification or guardrail inference in this shorthand.
-    // An author needing those uses the existing full component shape, inline or extracted.
+    // An author needing those uses the existing full component shape, inline or extracted. Every
+    // other field is the full shape's own default: an analytical one-shot skill with no effect,
+    // whose `llm:<tier>` capability compile derives from the step.
     serde_json::from_value(serde_json::json!({
         "id": simple.id, "description": simple.description,
-        "type": "analytical", "realization_kind": "skill", "binding_mode": "runtime_selected",
         "llm_steps": [{"name": "respond", "tier": simple.tier, "prompt": simple.prompt}],
-        "trigger": {"kind": "one_shot"},
-        "guardrails": [{"name": "read_only_execution", "locked": true}],
-        "required_capabilities": [format!("llm:{}", simple.tier)],
-        "effect": {"render_blocks": [], "outcome": {"kind": "none"}}
+        "guardrails": ["read_only_execution"],
     }))
     .map_err(|e| e.to_string())
 }

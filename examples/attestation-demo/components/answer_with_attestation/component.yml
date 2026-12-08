@@ -10,10 +10,7 @@
 # manifest.
 
 id: answer_with_attestation
-type: analytical
-realization_kind: skill
 
-binding_mode: runtime_selected
 context_requirements:
   - "any bound wren project (only to satisfy the coarse precondition in this example)"
 context_precondition:
@@ -26,16 +23,14 @@ llm_steps:
   - { name: answer, tier: cheap, prompt_ref: steps/answer.md, produces: answer_json }
   - { name: verify, tier: cheap, prompt_ref: steps/verify.md, consumes: [answer_json],
       produces: attestation_json }
-trigger: { kind: one_shot }
 
 guardrails:
-  - { name: read_only_execution, locked: true }
+  - read_only_execution
   # `attested_step` and `terminal_action` are the two the offline scorer correlates. The rest are
   # declaration-only: a trace carries no actor, so `attested_by` cannot be scored offline, and the
   # bounded-retry escape (`max_attempts` / `on_exhaustion`) describes what a runtime should do when
   # the gate cannot be satisfied — never block forever, never pass silently.
   - name: attestation_gate
-    locked: true
     threshold:
       attested_step: verify
       terminal_action: finalize
@@ -45,10 +40,4 @@ guardrails:
 
 required_capabilities:
   - llm:per_step_tier
-  - llm:cheap
-borrowed_actions: []
 
-effect:
-  render_blocks: []
-  outcome:
-    kind: none

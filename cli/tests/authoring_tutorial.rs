@@ -307,10 +307,12 @@ fn context_free_unsupported_shapes_and_targets_refuse_before_output() {
         let dir = tempfile::tempdir().unwrap();
         full(dir.path());
         let path = dir.path().join("components/summarize_text/component.yml");
-        let text = fs::read_to_string(&path)
-            .unwrap()
-            .replace("required_capabilities: [llm:cheap]\n", addition);
-        fs::write(path, text).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(
+            !text.contains("required_capabilities"),
+            "the tutorial's full component relies on the derived llm capability"
+        );
+        fs::write(path, text + addition).unwrap();
         ir(dir.path());
         failure(emit(dir.path(), "claude-code:headless"), "context-free");
         assert!(!dir.path().join("agent").exists());

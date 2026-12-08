@@ -71,8 +71,9 @@ outside the locked Setup, Ask, dashboard, and read-only enrichment contracts rem
 
 ## 2. Four resolution outcomes per capability
 
-At dispatch, every capability the node declares in `required_capabilities`, plus the capabilities
-the resolver derives from render/effect shape, trigger, divergent `llm_calls[].tier`, and mutation
+At dispatch, every capability the node carries in `required_capabilities` — what the author
+declared, plus the `llm:<tier>` of each step tier, which compile derives — and the capabilities the
+resolver itself derives from render/effect shape, trigger, divergent `llm_calls[].tier`, and mutation
 outcome, resolves to exactly one of:
 
 | outcome | meaning | example |

@@ -38,8 +38,8 @@
     "capabilities": [
       { "capability": "sql_execution:read_only", "outcome": "realize-via", "via": "mcp:wren" },
       { "capability": "llm:per_step_tier", "outcome": "native", "via": null },
-      { "capability": "llm:strong", "outcome": "native", "via": null },
-      { "capability": "llm:cheap", "outcome": "native", "via": null }
+      { "capability": "llm:cheap", "outcome": "native", "via": null },
+      { "capability": "llm:strong", "outcome": "native", "via": null }
     ],
     "tools": [
       { "name": "get_context", "source": "mcp:wren", "agents": ["warble_resolve_intent"] },

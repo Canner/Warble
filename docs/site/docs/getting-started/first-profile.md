@@ -119,9 +119,6 @@ This full `components/summarize_text/component.yml` is equivalent to the shortha
 ```yaml title="full-component.yml"
 id: summarize_text
 description: Summarize text supplied by the user.
-type: analytical
-realization_kind: skill
-binding_mode: runtime_selected
 llm_steps:
   - name: respond
     tier: cheap
@@ -130,14 +127,14 @@ llm_steps:
       Use only that text; do not look up information or call tools.
       If no text was supplied, ask the user to provide it.
       Return plain text.
-trigger: { kind: one_shot }
-guardrails:
-  - { name: read_only_execution, locked: true }
-required_capabilities: [llm:cheap]
-effect:
-  render_blocks: []
-  outcome: { kind: none }
+guardrails: [read_only_execution]
 ```
+
+Everything it leaves out takes the full shape's default: an `analytical` one-shot `skill` with no
+render blocks and outcome `none`. The bare guardrail name means a locked guardrail, and compile
+derives the `llm:cheap` capability from the step's tier. Write any of these fields out when the
+behavior needs a different value; the explicit spellings compile to the same IR. See
+[Defaults and derived values](/reference/profile-schema#defaults-and-derived-values).
 
 A full component can also live directly in the profile's `components` list. A step may contain
 `prompt` or `prompt_ref`, never both. For a longer prompt, move its text to `steps/respond.md` and

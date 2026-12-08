@@ -100,17 +100,18 @@ components:
 - `tier_overrides` retunes an individual `llm_steps` entry's `tier` for this mount only.
 - `guardrails` is a map keyed by guardrail name. Each patch supports only `locked`; it can change a
   guardrail whose component default is not locked.
-- `realization_kind` replaces the component's authored value, and `brief` replaces the component's
-  brief wholesale.
+- `realization_kind` replaces the component's own value — authored, or derived from its `type` —
+  and `brief` replaces the component's brief wholesale.
 
 Non-null `components[].config` is rejected because it was previously ignored. Remove it to
 preserve the old effective behavior, or deliberately use a supported mount field such as `bind`.
 
 :::warning
-A guardrail authored with `locked: true` on the component (a safety floor like
-`read_only_execution` or `human_approval`) cannot be weakened by any profile override — attempting
-to do so is a compile-time error, not a warning. Only guardrails the component declared
-`overridable: true` can have their resolved `locked` value patched from a profile.
+A guardrail locked on the component (a safety floor like `read_only_execution` or
+`human_approval`, whether written as a bare name, with `locked: true`, or with no lock key at all)
+cannot be weakened by any profile override — attempting to do so is a compile-time error, not a
+warning. Only guardrails the component declared `overridable: true` (or `locked: false`) can have
+their resolved `locked` value patched from a profile.
 :::
 
 A profile also cannot supply the tier-to-model mapping, database connections, or which runtime you

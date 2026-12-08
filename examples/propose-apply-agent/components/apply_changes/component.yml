@@ -9,7 +9,6 @@
 
 id: apply_changes
 type: constitutive
-realization_kind: gated-tool
 
 binding_mode: pinned
 context_requirements:
@@ -17,15 +16,13 @@ context_requirements:
 context_precondition:
   - { predicate: wren_project_exists }
 
-params: []
 llm_steps: []
-trigger: { kind: one_shot }
 guardrails:
-  - { name: must_dry_run, locked: true }
-  - { name: human_approval, locked: true }
-  - { name: no_silent_overwrite, locked: true }
-  - { name: context_write_authz, locked: true, scope: "enrichment-sinks" }
-  - { name: rollback_available, locked: true }
+  - must_dry_run
+  - human_approval
+  - no_silent_overwrite
+  - { name: context_write_authz, scope: "enrichment-sinks" }
+  - rollback_available
 required_capabilities:
   - context_write_authz
   - context_validate
@@ -33,7 +30,6 @@ required_capabilities:
   - version_control
   - human_approval
   - enrichment_apply:deterministic
-borrowed_actions: []
 effect:
   render_blocks: [diff, status]
   outcome:

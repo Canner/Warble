@@ -4,11 +4,8 @@
 
 # ── identity & type [spine] ──
 id: echo_fact
-type: analytical
-realization_kind: skill
 
 # ── Context requirements (a shape, not a binding) [spine] ──
-binding_mode: runtime_selected
 context_requirements:
   - "any bound wren project (only to satisfy the coarse precondition in this smoke test)"
 context_precondition:
@@ -22,20 +19,13 @@ params:
 # ── behavior defaults [spine] ──
 llm_steps:
   - { name: answer, tier: cheap, prompt_ref: steps/answer.md, produces: answer_json }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: read_only_execution, locked: true }        # safety floor
+  - read_only_execution                                # safety floor
   - { name: verbosity,           overridable: true }   # normalized to locked:false at compile
 required_capabilities:
   - llm:per_step_tier
-  - llm:cheap
-borrowed_actions: []
 
-# ── output [effect] ──
-effect:
-  render_blocks: []                       # returns a JSON answer, not UI render blocks
-  outcome:
-    kind: none
+# ── output: no `effect` — returns a JSON answer, not UI render blocks ──
 
 # ── evaluation [spine] ──
 eval:

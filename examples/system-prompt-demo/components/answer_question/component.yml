@@ -5,8 +5,6 @@
 # profile's.
 
 id: answer_question
-type: analytical
-realization_kind: skill
 
 # Framing for THIS behavior only. The house rules every behavior follows live on the profile's
 # `system_prompt`, not here — that is the split this example exists to show.
@@ -14,7 +12,6 @@ brief: |
   Answers here are read by business users who don't write SQL, so give the number first and the
   caveats after it.
 
-binding_mode: runtime_selected
 context_requirements:
   - "any bound wren project (only to satisfy the coarse precondition in this example)"
 context_precondition:
@@ -25,15 +22,8 @@ params:
 
 llm_steps:
   - { name: answer, tier: cheap, prompt_ref: steps/answer.md, produces: answer_json }
-trigger: { kind: one_shot }
 guardrails:
-  - { name: read_only_execution, locked: true }
+  - read_only_execution
 required_capabilities:
   - llm:per_step_tier
-  - llm:cheap
-borrowed_actions: []
 
-effect:
-  render_blocks: []
-  outcome:
-    kind: none
